@@ -1,0 +1,1777 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>净水方案计算器 · 深空当铺</title>
+<style>
+:root{
+  --bg:#0d1117; --panel:#161b22; --panel2:#1b222b; --line:#2a333f;
+  --text:#e6edf3; --dim:#8b98a5; --dim2:#6b7784;
+  --accent:#4dd4c4; --accent2:#7aa2f7;
+  --ok:#3fb950; --warn:#d29922; --bad:#f85149;
+}
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--bg); color:var(--text);
+  font:14px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif;
+  -webkit-font-smoothing:antialiased;
+}
+.top{
+  display:flex; align-items:baseline; gap:12px;
+  padding:18px 26px 14px; border-bottom:1px solid var(--line);
+  background:linear-gradient(180deg,#121821,#0d1117);
+}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--accent);box-shadow:0 0 12px var(--accent);align-self:center}
+h1{font-size:17px;margin:0;font-weight:600;letter-spacing:.3px}
+.sub{color:var(--dim2);font-size:12px}
+
+.layout{display:grid;grid-template-columns:330px minmax(0,1fr);height:calc(100vh - 61px)}
+.panel{border-right:1px solid var(--line);background:var(--panel);padding:16px 18px 40px;overflow-y:auto}
+.panel-title{font-size:12px;letter-spacing:1px;color:var(--dim2);text-transform:uppercase;margin:2px 0 12px}
+
+.field{display:block;margin-bottom:13px;position:relative}
+.lab{display:block;font-size:12.5px;color:var(--dim);margin-bottom:5px}
+.lab em{font-style:normal;color:var(--dim2);font-size:11px;margin-left:3px}
+input[type=number],select{
+  width:100%;padding:8px 10px;border-radius:7px;
+  background:var(--panel2);border:1px solid var(--line);color:var(--text);
+  font:inherit;font-variant-numeric:tabular-nums;outline:none;
+}
+input[type=number]::placeholder{color:#4d5866;font-size:12px}
+input[type=number]:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(77,212,196,.12)}
+input.sweep{border-color:rgba(122,162,247,.55);background:rgba(122,162,247,.07)}
+.hint{display:block;font-size:11px;color:var(--dim2);margin-top:4px;line-height:1.45}
+.badge{
+  position:absolute;right:0;top:0;font-size:10px;padding:1px 6px;border-radius:4px;
+  background:rgba(122,162,247,.18);color:var(--accent2);display:none;
+}
+.field.sweeping .badge{display:inline-block}
+
+details.adv{margin:6px 0 16px;border-top:1px solid var(--line);padding-top:12px}
+details.adv summary{cursor:pointer;font-size:12.5px;color:var(--dim);user-select:none;margin-bottom:12px}
+details.adv[open] summary{color:var(--accent)}
+
+.btn{
+  width:100%;padding:10px;border-radius:8px;border:1px solid transparent;
+  background:linear-gradient(180deg,#4dd4c4,#35b3a5);color:#06231f;
+  font:inherit;font-weight:700;cursor:pointer;letter-spacing:.5px;
+}
+.btn:hover{filter:brightness(1.08)}
+.btn:active{transform:translateY(1px)}
+.status{margin-top:10px;font-size:12px;color:var(--dim2);min-height:18px;line-height:1.5}
+.status.bad{color:var(--bad)}
+
+.content{padding:18px 22px 40px;overflow-y:auto}
+.summary{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px}
+.chip{background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:9px 14px;min-width:110px}
+.chip .k{font-size:11px;color:var(--dim2);letter-spacing:.4px}
+.chip .v{font-size:19px;font-weight:700;font-variant-numeric:tabular-nums;margin-top:1px}
+.chip.ok .v{color:var(--ok)}
+.chip.bad .v{color:var(--bad)}
+.chip.acc .v{color:var(--accent)}
+.chip .u{font-size:12px;color:var(--dim);font-weight:400;margin-left:2px}
+
+.banner{border-radius:9px;padding:10px 14px;margin-bottom:14px;font-size:13px;border:1px solid;line-height:1.55}
+.banner.warn{background:rgba(210,153,34,.09);border-color:rgba(210,153,34,.4);color:#e3b341}
+.banner.bad{background:rgba(248,81,73,.09);border-color:rgba(248,81,73,.4);color:#ff7b72}
+.banner.info{background:rgba(122,162,247,.08);border-color:rgba(122,162,247,.35);color:#a9c1ff}
+.banner b{color:#fff}
+
+.toolbar{display:flex;flex-wrap:wrap;gap:16px;align-items:center;margin-bottom:10px;font-size:12.5px;color:var(--dim)}
+.toolbar label{display:flex;align-items:center;gap:6px;cursor:pointer}
+.toolbar input[type=checkbox]{accent-color:var(--accent);width:14px;height:14px}
+.toolbar select{width:auto;padding:5px 8px;font-size:12.5px}
+.spacer{flex:1}
+
+.tablewrap{border:1px solid var(--line);border-radius:10px;overflow:hidden}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+thead th{
+  position:sticky;top:0;background:#121821;z-index:2;
+  text-align:left;font-size:11.5px;font-weight:600;color:var(--dim);
+  padding:9px 11px;border-bottom:1px solid var(--line);white-space:nowrap;letter-spacing:.3px;
+}
+thead th.ax{color:var(--accent2)}
+thead th.srt{cursor:pointer;user-select:none}
+thead th.srt:hover{color:var(--accent)}
+thead th.srt.on{color:var(--accent)}
+td.anyv{color:var(--dim);font-style:italic}
+.u2{font-size:10.5px;color:var(--dim2);font-weight:400}
+.hint{font-size:11.5px;color:var(--dim)}
+tbody td{padding:6px 11px;border-bottom:1px solid rgba(42,51,63,.55);font-size:13px;white-space:nowrap}
+tbody tr:last-child td{border-bottom:none}
+tbody tr:hover{background:rgba(255,255,255,.028)}
+tbody tr.hit td{background:rgba(63,185,80,.055)}
+tbody tr.best td{background:rgba(77,212,196,.10)}
+tbody tr.break td{border-top:1px solid rgba(122,162,247,.3)}
+.idx{color:var(--dim2);font-size:11.5px}
+.seq{font-family:ui-monospace,Consolas,monospace;font-size:12px;color:#c3ccd6}
+.seq b{color:var(--accent)}
+.num{text-align:right}
+.axv{color:var(--accent2);font-size:12.5px}
+.tag{display:inline-block;padding:1px 7px;border-radius:5px;font-size:11px;font-weight:600}
+.tag.y{background:rgba(63,185,80,.16);color:var(--ok)}
+.tag.n{background:rgba(139,152,165,.12);color:var(--dim)}
+.empty{padding:34px;text-align:center;color:var(--dim2)}
+
+.assume{margin-top:22px;border-top:1px solid var(--line);padding-top:14px;font-size:12px;color:var(--dim2);line-height:1.8}
+.assume b{color:var(--dim);font-weight:600}
+.assume code{background:var(--panel2);padding:1px 5px;border-radius:4px;font-size:11.5px;color:#a9c1ff}
+@media (max-width:820px){
+  .layout{grid-template-columns:1fr;height:auto}
+  .panel{border-right:none;border-bottom:1px solid var(--line)}
+}
+</style>
+</head>
+<body>
+
+<div class="top">
+  <span class="dot"></span>
+  <h1>净水方案计算器</h1>
+  <span class="sub">深空当铺 · 可能是偷的</span>
+</div>
+
+<div class="layout">
+  <aside class="panel">
+    <div class="panel-title">输入参数 · 留空即枚举</div>
+
+    <label class="field" id="f-target">
+      <span class="lab">目标纯度</span>
+      <select id="target">
+        <option value="99.01">优质水（99.00–99.89）</option>
+        <option value="99.90">纯水（≥99.90）</option>
+      </select>
+      <span class="hint">纯水要求质量 ≥ 100，需把下方「纯度上限档」调到 99.90%</span>
+    </label>
+
+    <label class="field" id="f-perf">
+      <span class="badge" id="b-perf">求解</span>
+      <span class="lab">净水器性能<em>点</em></span>
+      <input id="perf" type="number" step="1" min="0" value="0" placeholder="留空 = 求最低性能要求">
+      <span class="hint">每 +1 点使倍率 +0.0125；留空时求「刚好达标」的最低性能，此时水量必须填</span>
+    </label>
+
+    <label class="field" id="f-volume">
+      <span class="badge" id="b-volume">求解</span>
+      <span class="lab">铁锈水总量<em>L</em></span>
+      <input id="volume" type="number" step="0.01" min="0" placeholder="留空 = 求最大可净化水量">
+      <span class="hint">留空时按阶梯给出每段的最大水量；上限取容器容量与 20 L 中的较小者，此时性能必须填</span>
+    </label>
+
+    <label class="field" id="f-purity">
+      <span class="lab">铁锈水纯度<em>%</em></span>
+      <input id="purity" type="number" step="0.01" min="0" max="100" placeholder="留空 = 最差 90.00">
+      <span class="hint">留空按最差情况 90.00% 算；直供 90.00–91.50，常规生成到 95.99</span>
+    </label>
+
+    <label class="field" id="f-tablets">
+      <span class="badge" id="b-tablets">枚举</span>
+      <span class="lab">药片数量<em>片</em></span>
+      <input id="tablets" type="number" step="1" min="0" value="4" placeholder="留空 = 枚举 0–N 片">
+      <span class="hint">逐片投入，每片满额 76.5 mL；留空时的上限 N 按当前水量下真正能去掉的化学污染物（无紫外时再加微生物）反算，多出来的药片一片也去不掉东西</span>
+    </label>
+
+    <label class="field" id="f-days">
+      <span class="badge" id="b-days">枚举</span>
+      <span class="lab">净水器工作天数<em>晚</em></span>
+      <input id="days" type="number" step="1" min="0" value="1" placeholder="枚举 1–2 晚">
+      <span class="hint">留空枚举 1–2 晚；手填 0 表示完全不用净水器</span>
+    </label>
+
+    <label class="field">
+      <span class="lab">紫外线灯</span>
+      <select id="uv">
+        <option value="1">有（免费，每批必用）</option>
+        <option value="0">没有</option>
+      </select>
+      <span class="hint">有就一定会用：不耗电、不磨耐久、体积不变，只把微生物换成水</span>
+    </label>
+
+    <details class="adv">
+      <summary>高级选项</summary>
+
+      <label class="field">
+        <span class="lab">纯度上限档<em>质量</em></span>
+        <select id="ceiling">
+          <option value="99.01">质量 &lt; 15 → 99.01%</option>
+          <option value="99.16">质量 15–24 → 99.16%</option>
+          <option value="99.36">质量 25–49 → 99.36%</option>
+          <option value="99.65">质量 50–74 → 99.65%</option>
+          <option value="99.80">质量 75–99 → 99.80%</option>
+          <option value="99.90">质量 100–199 → 99.90%</option>
+          <option value="100.00">质量 ≥ 200 → 100.00%</option>
+        </select>
+      </label>
+
+      <label class="field">
+        <span class="lab">铁锈水杂质配方</span>
+        <select id="ratio">
+          <option value="tap">水龙头直供（重金属 10%）</option>
+          <option value="normal">常规生成（重金属 8%）</option>
+        </select>
+      </label>
+
+      <label class="field">
+        <span class="lab">容器容量<em>L</em></span>
+        <input id="capacity" type="number" step="0.1" min="0" value="50">
+        <span class="hint">默认储水罐扩容 50 L，20 L 以内一律装得下</span>
+      </label>
+
+      <label class="field">
+        <span class="lab">滤水器数量<em>个</em></span>
+        <input id="filters" type="number" step="1" min="0" value="2">
+        <span class="hint">每个 400 耐久</span>
+      </label>
+    </details>
+
+    <details class="adv" open>
+      <summary>成本与售价</summary>
+
+      <label class="field">
+        <span class="lab">电价<em>信用点/度</em></span>
+        <input id="pricePower" type="number" step="0.05" min="0" value="2">
+        <span class="hint">能量电池约 2 信用点/度；走电流转换器是 1.5</span>
+      </label>
+
+      <label class="field">
+        <span class="lab">净水药片<em>信用点/片</em></span>
+        <input id="priceTablet" type="number" step="0.1" min="0" value="9">
+        <span class="hint">基础价值 6 × 1.45（赤字连连）</span>
+      </label>
+
+      <label class="field">
+        <span class="lab">滤水器<em>信用点/个</em></span>
+        <input id="priceFilter" type="number" step="0.1" min="0" value="36">
+        <span class="hint">基础价值 25 × 1.45（赤字连连）</span>
+      </label>
+
+      <label class="field">
+        <span class="lab">滤水器残值<em>信用点</em></span>
+        <input id="priceSalvage" type="number" step="0.1" min="0" value="1">
+        <span class="hint">耐久耗尽后仍值 1，按 400 耐久摊</span>
+      </label>
+
+      <label class="field">
+        <span class="lab">水价<em>信用点/L</em></span>
+        <input id="priceWater" type="number" step="1" min="0" value="40">
+        <span class="hint">售水机按 round(40 × 升数) 计水价</span>
+      </label>
+
+      <label class="field">
+        <span class="lab">售价倍率</span>
+        <input id="priceMarkup" type="number" step="0.01" min="0" value="1.00">
+        <span class="hint">赤字连连零售加价 0% → ×1.00；走售水机才额外 +10%</span>
+      </label>
+    </details>
+
+    <button id="calc" class="btn">计算</button>
+    <div id="status" class="status"></div>
+  </aside>
+
+  <section class="content">
+    <div id="banners"></div>
+    <div id="summary" class="summary"></div>
+
+    <div class="toolbar">
+      <label id="opt-onlyok"><input type="checkbox" id="onlyOk" checked> 只看达标</label>
+      <label id="opt-stair"><input type="checkbox" id="staircase" checked> 水量并成阶梯</label>
+      <label id="opt-best"><input type="checkbox" id="bestOnly" checked> 每组只留最优工序</label>
+      <label id="opt-sane"><input type="checkbox" id="sane"> 只显示常规顺序</label>
+      <label id="opt-dedupe"><input type="checkbox" id="dedupe" checked> 合并重复行</label>
+      <span class="spacer"></span>
+      <span class="hint">点击表头排序，再点一次反向</span>
+    </div>
+
+    <div class="tablewrap">
+      <table>
+        <thead id="thead"></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+
+    <div class="assume">
+      <b>留空 = 枚举 / 求解</b><br>
+      <b>药片、天数</b>留空只是枚举：天数 1–2；药片 0–N，N 由「当前水量下药片真正能去掉的量」反算（化学污染物先减掉 0.7% 底限再 ÷ 76.5，没开紫外再加微生物），所以不会枚举出「一片也去不掉东西」的废药片。性能模式下还会把「多投一片、其它完全一样」的方案直接删掉。<br>
+      <b>性能和水量最多只能留空一个</b>，决定这道题要解哪个方向：<br>
+      · <b>水量留空</b>（性能填值）→ 求某种情况下的<b>最大可净化水量</b>，按阶梯输出。水量从 0.25 L 扫到「容器容量与 20 L 的较小者」，步进 0.25 L，每段只给右端临界值（二分细化到 0.001 L）。<br>
+      · <b>性能留空</b>（水量填值）→ 求某种情况下的<b>最低性能要求</b>，表格里显示「≥点数」，即这批水至少要这么多性能才能压到目标纯度（上限 1000 点，超出算无解）。<br>
+      两个都留空会直接报错，因为无法确定要解哪一个。<br>
+      <b>目标纯度</b>只有两档，不枚举：优质水 99.01%、纯水 99.90%（后者要求质量 ≥ 100，需把纯度上限档调到 99.90%）。<br>
+      <b>铁锈水纯度</b>不枚举：留空即按最差 90.00% 计算，想按别的值算再填。<br>
+      <b>默认只列达标方案</b>，未达标的不显示；需要对比时取消勾选「只看达标」。<br>
+      <b>点表头排序</b>，再点一次反向（体积/纯度/达标默认从大到小）。<b>合并重复行</b>会把结果完全相同、只差某个扫描维度的行并成一条，该维度显示「任意」或可行区间（<code>≤19</code>、<code>≥117</code>、<code>152–189</code>）。<br>
+      <b>成本列</b> = 电 × 电价 + 药片 × 单片价 + 消耗耐久 × 每点摊销；鼠标悬停可看三项拆分。默认单价为<b>赤字连连</b>、<b>电池供电</b>：电价 2 信用点/度，药片 6 × 1.45 = 9，滤水器 25 × 1.45 = 36、残值 1。单价改变只重画表格，不重算净化。房租和电力服务是每晚照付的固定开销，不随这一批水变，所以<b>不进成本公式</b>。<br>
+      <b>收入列</b> = 出货升数 × 水价 40 × 品相倍率 × 售价倍率 1.00；品相倍率按终纯度取 基础水 ×1 / 优质水 ×1.5 / 纯水 ×2（对应水质品相 0 / +50% / +100%），更低的水质卖不上价（显示 —）。<b>零售加价赤字连连为 0%，正常出售不吃那 10%</b>；想按自动售水机卖就把售价倍率填 1.10。瓶价（每个 3–9）另计。利润 = 收入 − 成本。<br>
+      <b>每晚利润列</b>是判断「时间贵不贵」的指标：净水器一晚只结算一次额度，所以一批熬 2 晚赚 600 和一批 1 晚赚 500，前者每晚只有 300，后者 500。跨天数比较只看这一列。<br><br>
+      <b>模型要点</b><br>
+      · 纯度 = 水成分体积 ÷ 总体积；体积量化到 0.001 mL，显示值截断到两位小数。<br>
+      · 六类杂质按配方分配：直供 <code>20/15/10/30/15/10</code>，常规 <code>22/15/10/30/15/8</code>（有机 / 微生物 / 物理 / 化学 / 矿物 / 重金属）。<br>
+      · <b>紫外线灯</b>：微生物等量转为水，体积不变。<br>
+      · <b>滤水器</b>：按 有机 → 物理 → 矿物 顺序共用耐久（1 mL/1、1.5 mL/2、2 mL/1），每成分残留本次流入的 0.16%（向下取整到 0.001 mL）。<br>
+      · <b>净水药片</b>：每片溶入 15 mL 氯、额度 76.5 mL；先把化学污染物压到当前总体积的 0.7%，剩余额度杀微生物；氯最终全部离场，净损失 = 去除量。<br>
+      · <b>净水器</b>：额度 = <code>1.25 × (基础倍率 + 性能/100) × (25 + 0.003 × min(V,10000))</code>；去除的杂质转为等量水，<b>总体积不变</b>，且不得超过质量上限。<br>
+      · 每晚独立结算额度与耗电（基础 4 点），没有实际去除时不扣电。
+    </div>
+  </section>
+</div>
+
+<script>
+
+/* 净水模型计算引擎 —— 《深空当铺：可能是偷的》
+ * 纯函数，不依赖 DOM，可单独用于 Node。
+ */
+(function (root) {
+  'use strict';
+
+  var COMPS = ['org', 'mic', 'phy', 'che', 'min', 'hev'];
+  var COMPS_CN = {
+    org: '有机废物', mic: '微生物', phy: '物理污染物',
+    che: '化学污染物', min: '矿物质', hev: '重金属'
+  };
+
+  // 杂质构成（占杂质总体积的比例）
+  var RATIOS = {
+    tap:    [0.20, 0.15, 0.10, 0.30, 0.15, 0.10], // 水龙头直供 沟渠水/铁锈水
+    normal: [0.22, 0.15, 0.10, 0.30, 0.15, 0.08]  // 常规生成 铁锈水
+  };
+
+  // 纯度上限档位
+  var CEILINGS = {
+    q0: 99.01, q15: 99.16, q25: 99.36, q50: 99.65,
+    q75: 99.80, q100: 99.90, q200: 100.00
+  };
+
+  var FILTER_RESIDUAL = 0.0016;                    // 本次流入该成分的残留比例
+  var FILTER_MAX = 400;                            // 单个最大耐久
+  // 处理顺序固定：有机 → 物理 → 矿物，共用耐久；耐久耗尽后其余直接通过
+  var FILTER_SPEC = [
+    { key: 'org', unit: 1.0, cost: 1 },
+    { key: 'phy', unit: 1.5, cost: 2 },
+    { key: 'min', unit: 2.0, cost: 1 }
+  ];
+  var TABLET_CL = 15;                              // 每片氯体积 mL
+  var TABLET_RATIO = 5.1;                          // 1 mL 氯处理 5.1 mL 污染物
+  var TABLET_CAP = TABLET_CL * TABLET_RATIO;       // 76.5 mL / 片
+  var CHEM_FLOOR = 0.007;                          // 化学污染物残留下限
+  var POWER_PER_RUN = 4;                           // 每次净化耗电
+
+  /* ---------- 基础倍率 ---------- */
+  function baseMult(p01) {
+    if (p01 >= 0.98) return 1;
+    if (p01 >= 0.94) return 2 - (p01 - 0.94) / 0.04;
+    if (p01 >= 0.885) return 5 - (p01 - 0.885) / 0.055 * 3;
+    if (p01 >= 0.80) return 10 - (p01 - 0.80) / 0.085 * 5;
+    if (p01 >= 0.625) return 15 - (p01 - 0.625) / 0.175 * 5;
+    if (p01 >= 0.375) return 20 - (p01 - 0.375) / 0.25 * 5;
+    return 20;
+  }
+
+  function totalImp(c) {
+    var s = 0;
+    for (var i = 0; i < COMPS.length; i++) s += c[COMPS[i]];
+    return s;
+  }
+
+  function purityOf(s) {
+    if (s.V <= 0) return 0;
+    return (s.V - totalImp(s.c)) / s.V * 100;
+  }
+
+  function initState(v0, purityPct, ratioKey) {
+    var r = RATIOS[ratioKey] || RATIOS.tap;
+    // 用整数差算杂质，避免 1-0.9 的浮点误差
+    var imp = Math.max(0, v0 * (100 - purityPct) / 100);
+    var c = {};
+    for (var i = 0; i < COMPS.length; i++) c[COMPS[i]] = imp * r[i];
+    return { V: v0, c: c };
+  }
+
+  /* ---------- 各工序 ---------- */
+  function doUV(s) {
+    s.c.mic = 0; // 等量转为水，体积不变
+  }
+
+  function doFilter(s, budget) {
+    var used = 0;
+    for (var i = 0; i < FILTER_SPEC.length; i++) {
+      var spec = FILTER_SPEC[i];
+      var cur = s.c[spec.key];
+      if (cur <= 1e-9) continue;
+
+      // 残留量向下取整到 0.001 mL
+      var resid = Math.floor(cur * FILTER_RESIDUAL * 1000) / 1000;
+      var target = Math.max(0, cur - resid);
+      if (target <= 0) continue;
+
+      var units = Math.ceil(target / spec.unit - 1e-9);
+      var cost = units * spec.cost;
+      var avail = budget - used;
+
+      if (avail >= cost) {
+        s.c[spec.key] -= target;
+        s.V -= target;
+        used += cost;
+      } else {
+        // 耐久不足：按剩余耐久整次处理，之后成分直接通过
+        var affordable = Math.floor(avail / spec.cost + 1e-9);
+        if (affordable > 0) {
+          var removed = Math.min(target, affordable * spec.unit);
+          s.c[spec.key] -= removed;
+          s.V -= removed;
+          used += affordable * spec.cost;
+        }
+        break;
+      }
+    }
+    return used;
+  }
+
+  function doTablets(s, n, capacity) {
+    var out = { removed: 0, chem: 0, mic: 0, expelled: 0 };
+    if (n <= 0) return out;
+
+    var add = TABLET_CL * n;
+
+    // 空间不足时先排掉原液
+    if (capacity > 0 && s.V + add > capacity) {
+      var target = capacity - add;
+      if (target < 0) target = 0;
+      if (target < s.V) {
+        out.expelled = s.V - target;
+        var keep = target / s.V;
+        for (var i = 0; i < COMPS.length; i++) s.c[COMPS[i]] *= keep;
+        s.V = target;
+      }
+    }
+
+    var vAt = s.V + add;            // 溶入氯之后的总体积
+    var budget = TABLET_CAP * n;    // 可处理污染物总量
+
+    var floorChem = CHEM_FLOOR * vAt;
+    var chem = Math.min(budget, Math.max(0, s.c.che - floorChem));
+    s.c.che -= chem;
+    budget -= chem;
+
+    var mic = Math.min(budget, s.c.mic);
+    s.c.mic -= mic;
+    budget -= mic;
+
+    out.chem = chem;
+    out.mic = mic;
+    out.removed = chem + mic;
+
+    // 氯最终全部离场，净体积变化 = -去除量
+    s.V -= out.removed;
+    return out;
+  }
+
+  function doPurifier(s, P, ceilingPct) {
+    var out = { removed: 0, quota: 0, b: 0, pStart: 0, power: 0 };
+    if (s.V <= 0) return out;
+
+    var imp = totalImp(s.c);
+    var pStart = (s.V - imp) / s.V * 100;
+    var b = baseMult(pStart / 100);
+    var M = 1.25 * Math.max(0, b + P / 100);
+    var base = 25 + 0.003 * Math.min(s.V, 10000);
+    var quota = base * M;
+
+    out.b = b;
+    out.pStart = pStart;
+    out.quota = quota;
+
+    var allowed = (1 - ceilingPct / 100) * s.V;
+    var need = Math.max(0, imp - allowed);
+    if (need <= 1e-9) return out;
+
+    var left = Math.min(quota, need);
+    var target = left;
+
+    // 大颗粒先走：有机 → 物理 → 微生物
+    var order = ['org', 'phy', 'mic'];
+    for (var i = 0; i < order.length; i++) {
+      if (left <= 1e-9) break;
+      var take = Math.min(left, s.c[order[i]]);
+      s.c[order[i]] -= take;
+      left -= take;
+    }
+    // 矿物质 / 化学 / 重金属 按现有体积比例
+    if (left > 1e-9) {
+      var grp = ['min', 'che', 'hev'];
+      var tot = 0, j;
+      for (j = 0; j < grp.length; j++) tot += s.c[grp[j]];
+      if (tot > 1e-12) {
+        var t2 = Math.min(left, tot);
+        for (j = 0; j < grp.length; j++) s.c[grp[j]] -= t2 * (s.c[grp[j]] / tot);
+        left -= t2;
+      }
+    }
+
+    // 净水器：杂质等量转为水，总体积不变
+    out.removed = target - left;
+    out.power = out.removed > 1e-9 ? POWER_PER_RUN : 0;
+    return out;
+  }
+
+  /* ---------- 工序序列 ---------- */
+  function runSequence(seq, ctx) {
+    var s = initState(ctx.volume, ctx.sourcePurity, ctx.ratio);
+    var durability = 0, power = 0, tablets = 0, expelled = 0;
+    var budget = (ctx.filterCount || 0) * FILTER_MAX;
+
+    for (var i = 0; i < seq.length; i++) {
+      var step = seq[i];
+      if (step === 'UV') {
+        doUV(s);
+      } else if (step === 'F') {
+        durability += doFilter(s, budget - durability);
+      } else if (step === 'T') {
+        var rt = doTablets(s, ctx.tablets, ctx.capacity);
+        tablets += ctx.tablets;
+        expelled += rt.expelled;
+      } else if (step === 'P') {
+        power += doPurifier(s, ctx.performance, ctx.ceiling).power;
+      }
+    }
+
+    var p = purityOf(s);
+    var pDisp = Math.floor(p * 100 + 1e-6) / 100;
+
+    return {
+      seq: seq.slice(),
+      volume: s.V,
+      purity: p,
+      purityDisp: pDisp,
+      ok: pDisp >= ctx.target - 1e-9,
+      durability: durability,
+      filters: durability > 0 ? Math.ceil(durability / FILTER_MAX - 1e-9) : 0,
+      tablets: tablets,
+      power: power,
+      expelled: expelled
+    };
+  }
+
+  /* ---------- 多重集全排列 ---------- */
+  function permutations(arr) {
+    var a = arr.slice().sort();
+    var out = [];
+    var used = new Array(a.length);
+    var cur = [];
+    (function rec() {
+      if (cur.length === a.length) { out.push(cur.slice()); return; }
+      for (var i = 0; i < a.length; i++) {
+        if (used[i]) continue;
+        if (i > 0 && a[i] === a[i - 1] && !used[i - 1]) continue;
+        used[i] = true; cur.push(a[i]);
+        rec();
+        cur.pop(); used[i] = false;
+      }
+    })();
+    return out;
+  }
+
+  /* ---------- 枚举所有方案 ---------- */
+  var LIMIT = 6000;
+
+  function enumerateSchemes(ctx) {
+    var optional = ['UV', 'F', 'T'];
+    var days = Math.max(0, Math.floor(ctx.days));
+    var results = [];
+    var truncated = false;
+
+    for (var mask = 0; mask < 8; mask++) {
+      var set = [];
+      for (var i = 0; i < 3; i++) if (mask & (1 << i)) set.push(optional[i]);
+      var multi = set.slice();
+      for (var d = 0; d < days; d++) multi.push('P');
+      if (multi.length === 0) continue;
+
+      var perms = permutations(multi);
+      for (var p = 0; p < perms.length; p++) {
+        if (results.length >= LIMIT) { truncated = true; break; }
+        results.push(runSequence(perms[p], ctx));
+      }
+      if (truncated) break;
+    }
+
+    results.sort(function (a, b) {
+      if (a.ok !== b.ok) return a.ok ? -1 : 1;
+      if (Math.abs(a.purityDisp - b.purityDisp) > 1e-9) return b.purityDisp - a.purityDisp;
+      return b.volume - a.volume;
+    });
+
+    return { schemes: results, truncated: truncated };
+  }
+
+  var api = {
+    COMPS: COMPS,
+    COMPS_CN: COMPS_CN,
+    RATIOS: RATIOS,
+    CEILINGS: CEILINGS,
+    FILTER_MAX: FILTER_MAX,
+    TABLET_CAP: TABLET_CAP,
+    baseMult: baseMult,
+    totalImp: totalImp,
+    purityOf: purityOf,
+    initState: initState,
+    doUV: doUV,
+    doFilter: doFilter,
+    doTablets: doTablets,
+    doPurifier: doPurifier,
+    runSequence: runSequence,
+    permutations: permutations,
+    enumerateSchemes: enumerateSchemes
+  };
+
+  root.WaterEngine = api;
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+
+</script>
+<script>
+(function(){
+  'use strict';
+  var E = window.WaterEngine;
+  var $ = function(id){ return document.getElementById(id); };
+  var LABEL = { UV:'紫外', F:'过滤', T:'药片', P:'净化' };
+
+  // volume 固定排在最后：笛卡尔积里变化最快，方便按区间归并
+  // 可枚举的维度。目标纯度只有两档、铁锈水纯度按最差算，都不参与枚举；
+  // 水量固定排最后，它是阶梯维度，其他都枚举完才轮到它
+  var AXES = [
+    { id:'perf',    label:'性能', unit:'',   dec:0, apply:function(c,v){ c.performance = v; } },
+    { id:'tablets', label:'药片', unit:'片', dec:0, apply:function(c,v){ c.tablets = v; } },
+    { id:'days',    label:'天数', unit:'晚', dec:0, apply:function(c,v){ c.days = v; } },
+    { id:'volume',  label:'水量', unit:'L',  dec:2, apply:function(c,v){ c.volume = v * 1000; } }
+  ];
+
+  var COMBO_LIMIT = 6000;
+  var ROW_LIMIT = 6000;
+  var state = { combos: [], axes: [], sweep: false, base: null, okCombos: 0,
+                perfSolved: false, stair: null, sortKey: null, sortDir: 1 };
+
+  function isBlank(id){
+    var v = $(id).value;
+    return v === null || String(v).trim() === '';
+  }
+  function num(id, def){
+    if (isBlank(id)) return def;
+    var v = parseFloat($(id).value);
+    return isFinite(v) ? v : def;
+  }
+
+  function readBase(){
+    return {
+      volume: Math.max(0, num('volume', 10) * 1000),
+      sourcePurity: Math.min(100, Math.max(0, num('purity', 90))),
+      ratio: $('ratio').value,
+      tablets: Math.max(0, Math.round(num('tablets', 0))),
+      performance: Math.max(0, num('perf', 0)),
+      days: Math.max(0, Math.round(num('days', 1))),
+      target: num('target', 99.01),
+      ceiling: parseFloat($('ceiling').value),
+      capacity: Math.max(0, num('capacity', 50) * 1000),
+      filterCount: Math.max(0, Math.round(num('filters', 2)))
+    };
+  }
+
+  function freeAxes(){
+    return AXES.filter(function(a){ return isBlank(a.id); });
+  }
+
+  function syncBadges(){
+    AXES.forEach(function(a){
+      var field = $('f-' + a.id);
+      var blank = isBlank(a.id);
+      if (field) field.classList.toggle('sweeping', blank);
+      var bd = $('b-' + a.id);
+      if (bd) bd.textContent = blank ? (a.id === 'perf' || a.id === 'volume' ? '求解' : '枚举') : '定值';
+      $(a.id).classList.toggle('sweep', blank);
+    });
+  }
+
+  function seqv(from, to, step){
+    var out = [];
+    var n = Math.round((to - from) / step);
+    for (var i = 0; i <= n; i++) out.push(Math.round((from + i * step) * 1e6) / 1e6);
+    return out;
+  }
+
+  var VOL_MAX_L = 20;   // 水量阶梯的扫描上限
+
+  // 水量留空时，药片上限要按「扫到的最大水量」算，
+  // 否则 20 L 那一档会因为按 10 L 估的上限而漏掉真正需要的那几片
+  function sweepMaxVolume(base){
+    return Math.max(0.25, Math.min(base.capacity / 1000, VOL_MAX_L)) * 1000;
+  }
+
+  // 药片只能处理化学污染物和微生物（每片满额 76.5 mL），而且化学污染物压不到 0——
+  // 每片还会把底限抬 0.007 × 15 mL。超过「真正能去掉的量」的药片一片也去不掉东西，
+  // 纯亏钱，所以枚举上限按可去除量算，不再固定 0–5。紫外会先把微生物变成水，
+  // 这时候只有化学污染物算数。
+  function tabletCeiling(base){
+    var vol = isBlank('volume') ? sweepMaxVolume(base) : base.volume;
+    if (!(vol > 0)) return 5;
+    var s = E.initState(vol, base.sourcePurity, base.ratio);
+    var che = Math.max(0, s.c.che - 0.007 * vol);
+    var pool = che + (wantUV() ? 0 : s.c.mic);
+    var n = Math.ceil(pool / 76.5);
+    return Math.max(1, Math.min(16, n));
+  }
+
+  function domainFor(axis, base){
+    switch (axis.id) {
+      case 'perf':    return seqv(0, 200, 1);
+      case 'volume':  return seqv(0.25, sweepMaxVolume(base) / 1000, 0.25);
+      case 'tablets': return seqv(0, tabletCeiling(base), 1);
+      case 'days':    return seqv(1, 2, 1);
+    }
+    return [];
+  }
+
+  function thinOnce(arr){
+    var out = [];
+    for (var i = 0; i < arr.length; i += 2) out.push(arr[i]);
+    if (out[out.length - 1] !== arr[arr.length - 1]) out.push(arr[arr.length - 1]);
+    return out;
+  }
+
+  function cartesian(work){
+    var out = [[]];
+    for (var i = 0; i < work.length; i++) {
+      var next = [];
+      for (var j = 0; j < out.length; j++)
+        for (var k = 0; k < work[i].dom.length; k++)
+          next.push(out[j].concat([work[i].dom[k]]));
+      out = next;
+    }
+    return out;
+  }
+
+  function buildCombos(base, axes){
+    var work = axes.map(function(a){ return { axis:a, dom: domainFor(a, base) }; });
+    // 水量是阶梯维度：先按药片/性能/天数枚举工况，水量不参与采样裁剪，
+    // 否则它会被当成「样本最多的轴」先被稀释，最大可净化水量就不准了
+    var budget = work.filter(function(w){ return w.axis.id !== 'volume'; });
+    var prodOf = function(list){
+      return list.reduce(function(s, w){ return s * w.dom.length; }, 1);
+    };
+    var coarsened = [];
+    var guard = 0;
+    while (prodOf(budget) > COMBO_LIMIT && guard++ < 30) {
+      if (!budget.length) break;
+      var idx = 0;
+      for (var i = 1; i < budget.length; i++)
+        if (budget[i].dom.length > budget[idx].dom.length) idx = i;
+      if (budget[idx].dom.length <= 2) break;
+      budget[idx].dom = thinOnce(budget[idx].dom);
+      coarsened.push(budget[idx].axis.label);
+    }
+    var volLen = 1;
+    for (var vi = 0; vi < work.length; vi++) if (work[vi].axis.id === 'volume') volLen = work[vi].dom.length;
+    return { values: cartesian(work), work: work, coarsened: coarsened,
+             total: prodOf(work), volLen: volLen };
+  }
+
+  // 工序空间：紫外 / 过滤 / 药片 各至多一次，净化恰好 days 次，四者任意穿插。
+  // 以前把净化全排在最后，会漏掉「净化 → 药片 → 净化」这种更省的顺序：
+  // 10 L、2 晚、2 片、0 性能 就是靠它才成立（净化全排后面时这个工况是死的）。
+  function saneSequences(days){
+    var opt = ['UV', 'F', 'T'];
+    var out = [];
+    for (var mask = 0; mask < 8; mask++) {
+      var items = [];
+      for (var i = 0; i < 3; i++) if (mask & (1 << i)) items.push(opt[i]);
+      for (var d = 0; d < days; d++) items.push('P');
+      var seen = {};
+      var perms = E.permutations(items);
+      for (var p = 0; p < perms.length; p++) {
+        var k = perms[p].join('>');
+        if (seen[k]) continue;
+        seen[k] = 1;
+        out.push(perms[p]);
+      }
+    }
+    return out;
+  }
+
+  // 同等结果时的工序偏好：步数少的优先（空跑的药片/紫外不该出现），
+  // 步数相同再按 紫外(免费) → 过滤 → 药片(要钱) → 净化 排
+  function rankKey(seq){
+    var R = { UV: 0, F: 1, T: 2, P: 3 };
+    var s = ('000' + seq.length).slice(-3);
+    for (var i = 0; i < seq.length; i++) s += R[seq[i]];
+    return s;
+  }
+
+  // 达标后比水量（水越多越好）；未达标时比纯度（尽量接近目标）
+  // 完全相同的结果按 电 → 耐久 → 药片 → 免费工序优先 分高下，避免把「药片在前」这种白花钱的顺序当成最优
+  function better(a, b){
+    if (!b) return true;
+    if (a.ok !== b.ok) return a.ok;
+    if (a.ok) {
+      if (Math.abs(a.volume - b.volume) > 1e-6) return a.volume > b.volume;
+      if (Math.abs(a.purityDisp - b.purityDisp) > 1e-9) return a.purityDisp > b.purityDisp;
+      if (a.power !== b.power) return a.power < b.power;
+      if (Math.abs(a.durability - b.durability) > 1e-6) return a.durability < b.durability;
+      if (a.tablets !== b.tablets) return a.tablets < b.tablets;
+      return rankKey(a.seq) < rankKey(b.seq);
+    }
+    if (Math.abs(a.purityDisp - b.purityDisp) > 1e-9) return a.purityDisp > b.purityDisp;
+    if (Math.abs(a.volume - b.volume) > 1e-6) return a.volume > b.volume;
+    if (a.power !== b.power) return a.power < b.power;
+    if (Math.abs(a.durability - b.durability) > 1e-6) return a.durability < b.durability;
+    return rankKey(a.seq) < rankKey(b.seq);
+  }
+
+  // full=true 时枚全部工序排列；扫描维度时只跑合理顺序以控住耗时
+  // 紫外线灯是免费且恒有益的：有就强制每批都用，没有就把含紫外的顺序全部剔除
+  function wantUV(){
+    var el = $('uv');
+    return !el || el.value !== '0';
+  }
+
+  function runAll(ctx, full){
+    var want = wantUV();
+    var raw, i;
+    if (full) {
+      raw = E.enumerateSchemes(ctx).schemes;
+    } else {
+      var seqs = saneSequences(ctx.days);
+      raw = [];
+      for (i = 0; i < seqs.length; i++) raw.push(E.runSequence(seqs[i], ctx));
+    }
+    var out = [];
+    for (i = 0; i < raw.length; i++) {
+      if ((raw[i].seq.indexOf('UV') >= 0) === want) out.push(raw[i]);
+    }
+    return out;
+  }
+
+  function bestOf(ctx){
+    var b = null;
+    var rs = runAll(ctx, false);
+    for (var i = 0; i < rs.length; i++) if (better(rs[i], b)) b = rs[i];
+    return b;
+  }
+
+  // 性能留空时解的是「刚好达标的最小性能」。
+  // 额度 M 随性能单调上升，所以达标与否也单调：先倍增找到上界，再二分收紧。
+  var PERF_CAP = 1000;
+
+  function minPerfFor(ctx){
+    function probe(p){
+      var c = Object.assign({}, ctx);
+      c.performance = p;
+      return bestOf(c);
+    }
+    var b = probe(0);
+    if (b && b.ok) { b.perfMin = 0; return b; }
+    var lo = 0, hi = 4;
+    while (hi <= PERF_CAP) {
+      b = probe(hi);
+      if (b && b.ok) break;
+      lo = hi; hi *= 2;
+    }
+    if (hi > PERF_CAP) return null;
+    while (hi - lo > 1) {
+      var mid = Math.floor((lo + hi) / 2);
+      b = probe(mid);
+      if (b && b.ok) hi = mid; else lo = mid;
+    }
+    b = probe(hi);
+    if (!b || !b.ok) return null;
+    b.perfMin = hi;
+    return b;
+  }
+
+  // 性能模式下，同一个水量可能出现「多投一片药、其他一模一样」的方案：
+  // 多出来那片什么也没去掉，只是多花钱，直接删掉，别让它占一行
+  function dropDominated(combos){
+    return combos.filter(function(a){
+      var A = a.rows[0];
+      return !combos.some(function(b){
+        if (b === a) return false;
+        var B = b.rows[0];
+        if (!A.ok || !B.ok) return false;
+        // 比的是「瓶子上写的东西」：显示到 0.001 L 的体积、显示到 0.01% 的纯度
+        if ((A.volume / 1000).toFixed(3) !== (B.volume / 1000).toFixed(3)) return false;
+        if (A.purityDisp !== B.purityDisp) return false;
+        var at = A.tablets || 0, bt = B.tablets || 0;
+        var ap = A.perfMin == null ? 0 : A.perfMin, bp = B.perfMin == null ? 0 : B.perfMin;
+        var le = bt <= at && (B.power || 0) <= (A.power || 0) &&
+                 B.durability <= A.durability + 1e-6 && bp <= ap;
+        var lt = bt < at || (B.power || 0) < (A.power || 0) ||
+                 B.durability < A.durability - 1e-6 || bp < ap;
+        return le && lt;
+      });
+    });
+  }
+
+  function ctxFromVals(base, axes, vals){
+    var c = Object.assign({}, base);
+    for (var i = 0; i < axes.length; i++) axes[i].apply(c, vals[i]);
+    return c;
+  }
+
+  function sigOf(r){
+    return r ? (r.ok ? '1' : '0') + '|' + r.seq.join('') : 'x';
+  }
+
+  // 列排序取值
+  function sortVal(item, key, axes, volIdx){
+    var r = item.r;
+    if (key.indexOf('ax:') === 0) {
+      var id = key.slice(3), ai = -1;
+      for (var i = 0; i < axes.length; i++) if (axes[i].id === id) ai = i;
+      if (ai < 0) return 0;
+      if (id === 'volume' && item.range) return item.volTo;
+      return item.vals[ai];
+    }
+    switch (key) {
+      case 'seq':        return r.seq.join('→');
+      case 'volume':     return r.volume;
+      case 'purity':     return r.purityDisp;
+      case 'perfmin':    return r.perfMin != null ? r.perfMin : -1;
+      case 'ok':         return r.ok ? 1 : 0;
+      case 'durability': return r.durability;
+      case 'tablets':    return r.tablets;
+      case 'power':      return r.power;
+      case 'nights':     return nightsOf(r);
+      case 'cost':       return costOf(r);
+      case 'revenue':    return revenueOf(r);
+      case 'profit':     return profitOf(r);
+      case 'perVol':     return perNightVol(r);
+      case 'perProfit':  return perNightProfit(r);
+    }
+    return 0;
+  }
+
+  // 成本 = 电 × 电价 + 药片 × 单片价 + 消耗耐久 × 每点摊销
+  // 滤水器买来是整只，只有真正磨掉的耐久才计入这一次的成本
+  // 房租、电力服务是每晚照付的固定开销，不会因为某批水多熬两晚才产生，
+  // 所以不进这条公式；时间贵不贵看「每晚」两列
+  function nightsOf(r){
+    var n = 0;
+    for (var i = 0; i < r.seq.length; i++) if (r.seq[i] === 'P') n++;
+    return n;
+  }
+
+  // 净水器一晚只结算一次额度，所以真正的产能要摊到晚上看
+  function perNightVol(r){
+    var n = nightsOf(r);
+    return n ? r.volume / n : 0;
+  }
+
+  function perNightProfit(r){
+    var n = nightsOf(r);
+    return n ? profitOf(r) / n : 0;
+  }
+
+  function costOf(r){
+    var p = costParts(r);
+    return p.e + p.t + p.f;
+  }
+
+  function costParts(r){
+    var pe = +$('pricePower').value || 0;
+    var pt = +$('priceTablet').value || 0;
+    var pf = +$('priceFilter').value || 0;
+    var sv = +$('priceSalvage').value || 0;
+    var perDur = pf > sv ? (pf - sv) / 400 : 0;
+    return { e: r.power * pe, t: r.tablets * pt, f: r.durability * perDur, u: perDur };
+  }
+
+  function money(v){
+    if (!isFinite(v)) return '—';
+    return v >= 100 ? v.toFixed(0) : v >= 10 ? v.toFixed(1) : v.toFixed(2);
+  }
+
+  // 水质品相倍率（普通出售走品相层，售水机走槽位标签，两者数值一致）
+  // 纯水 +100% →×2，优质水 +50% →×1.5，基础水 0 →×1；更差的卖不上价
+  function labelMult(r){
+    var p = r.purityDisp;
+    if (p >= 99.90) return 2;    // 纯水
+    if (p >= 99.00) return 1.5;  // 优质水
+    if (p >= 98.00) return 1;    // 基础水
+    return 0;
+  }
+
+  // 收入 = 出货升数 × 水价 × 品相倍率 × 售价倍率（瓶价未计入，每个 3–9）
+  function revenueOf(r){
+    var w = +$('priceWater').value || 0;
+    var m = +$('priceMarkup').value || 0;
+    var lm = labelMult(r);
+    if (!lm) return 0;
+    return (r.volume / 1000) * w * lm * m;
+  }
+
+  function profitOf(r){
+    return revenueOf(r) - costOf(r);
+  }
+
+  function moneyTip(r){
+    var rev = revenueOf(r), cost = costOf(r), prof = rev - cost;
+    var lm = labelMult(r);
+    var tag = lm === 2 ? '纯水 ×2' : lm === 1.5 ? '优质水 ×1.5' : lm === 1 ? '基础水 ×1' : '卖不上价';
+    return tag + '｜收入 ' + money(rev) + ' − 成本 ' + money(cost) + ' = 利润 ' + money(prof) +
+           '（' + money(r.volume > 0 ? prof / (r.volume / 1000) : 0) + '/L）' +
+           '｜' + nightsOf(r) + ' 晚 → 每晚 ' + money(perNightProfit(r)) +
+           '（' + (perNightVol(r) / 1000).toFixed(3) + ' L/晚）';
+  }
+
+  function costTip(r){
+    var p = costParts(r);
+    var total = p.e + p.t + p.f;
+    return '电 ' + money(p.e) + ' + 药片 ' + money(p.t) + ' + 滤材 ' + money(p.f) +
+           ' = ' + money(total) + ' 信用点';
+  }
+
+  // 首次点击的默认方向：大的在前更符合直觉的列用降序
+  function defaultDir(key){
+    return (key === 'volume' || key === 'purity' || key === 'ok' ||
+            key === 'revenue' || key === 'profit' || key === 'perProfit') ? -1 : 1;
+  }  var STAIR_MAX_REFINE = 200;
+
+  // 水量越大越好 → 按「工序 + 达标」把连续水量并成阶梯区间，
+  // 区间内取右端（水量最大）作为代表，边界用二分细化到 0.001 L。
+  function buildStaircase(combos, axes, base){
+    var volIdx = -1;
+    for (var i = 0; i < axes.length; i++) if (axes[i].id === 'volume') volIdx = i;
+    if (volIdx < 0 || !combos.length) return null;
+
+    var bests = combos.map(function(c){
+      var b = null;
+      c.rows.forEach(function(r){ if (better(r, b)) b = r; });
+      return b;
+    });
+
+    function keyOf(vals){
+      var k = [];
+      for (var i = 0; i < vals.length; i++) if (i !== volIdx) k.push(vals[i]);
+      return k.join('|');
+    }
+
+    var out = [];
+    var refined = 0;
+    var i2 = 0;
+
+    while (i2 < combos.length) {
+      var key = keyOf(combos[i2].vals);
+      var j = i2;
+      while (j < combos.length && keyOf(combos[j].vals) === key) j++;
+
+      var k = i2;
+      while (k < j) {
+        var s = sigOf(bests[k]);
+        var m = k;
+        while (m < j && sigOf(bests[m]) === s) m++;
+
+        var volFrom = combos[k].vals[volIdx];
+        var volTo = combos[m - 1].vals[volIdx];
+        var nextV = (m < j) ? combos[m].vals[volIdx] : null;
+
+        if (nextV !== null && refined < STAIR_MAX_REFINE) {
+          var lo = volTo, hi = nextV;
+          for (var it = 0; it < 34; it++) {
+            var mid = (lo + hi) / 2;
+            var vv = combos[k].vals.slice();
+            vv[volIdx] = mid;
+            if (sigOf(bestOf(ctxFromVals(base, axes, vv))) === s) lo = mid;
+            else hi = mid;
+          }
+          volTo = Math.floor(lo * 1000) / 1000;
+          refined++;
+        }
+
+        var vr = combos[k].vals.slice();
+        vr[volIdx] = volTo;
+
+        // 极窄的尾段（数值并列造成的抖动）并入上一段，避免出现 0.02 L 的假阶梯
+        if (out.length && (volTo - volFrom) < 0.02 && out[out.length - 1].key === key) {
+          var last = out[out.length - 1];
+          last.volTo = volTo;
+          var lv = last.vals.slice();
+          lv[volIdx] = volTo;
+          last.r = bestOf(ctxFromVals(base, axes, lv));
+          k = m;
+          continue;
+        }
+
+        out.push({
+          vals: combos[k].vals,
+          r: bestOf(ctxFromVals(base, axes, vr)),
+          volFrom: volFrom,
+          volTo: volTo,
+          key: key,
+          range: true
+        });
+        k = m;
+      }
+      i2 = j;
+    }
+
+    // 采样是 0.25 L 一格走的，两段之间会留下「上一段右端 → 下一段起点」的空档。
+    // 空档里可能还藏着一段能达标的窄区间（例：0 片、1 晚时 1.756 L → 1.931 L
+    // 走「过滤 → 紫外 → 净化」是达标的），不补扫就会把最大水量报小。
+    for (var gi = 0; gi < out.length - 1; gi++) {
+      var ga = out[gi], gb = out[gi + 1];
+      var gapFrom = ga.volTo, gapTo = gb.volFrom;
+      if (!(gapTo - gapFrom > 0.01)) continue;
+      if (refined > STAIR_MAX_REFINE) break;
+      var hitV = null;
+      for (var gv = gapFrom + 0.05; gv < gapTo; gv += 0.05) {
+        var gvals = ga.vals.slice();
+        gvals[volIdx] = gv;
+        var gr = bestOf(ctxFromVals(base, axes, gvals));
+        refined++;
+        if (gr && gr.ok) hitV = gv;
+      }
+      if (hitV !== null) {
+        var lo2 = hitV, hi2 = gapTo;
+        for (var it2 = 0; it2 < 30; it2++) {
+          var mid2 = (lo2 + hi2) / 2;
+          var vv2 = ga.vals.slice();
+          vv2[volIdx] = mid2;
+          var r2 = bestOf(ctxFromVals(base, axes, vv2));
+          if (r2 && r2.ok) lo2 = mid2; else hi2 = mid2;
+          refined++;
+        }
+        lo2 = Math.floor(lo2 * 1000) / 1000;
+        var vr2 = ga.vals.slice();
+        vr2[volIdx] = lo2;
+        out.splice(gi + 1, 0, {
+          vals: ga.vals.slice(),
+          r: bestOf(ctxFromVals(base, axes, vr2)),
+          volFrom: gapFrom,
+          volTo: lo2,
+          key: ga.key,
+          range: true
+        });
+        gi++;
+      }
+    }
+    return dropDominatedSteps(out);
+  }
+
+  // 阶梯里同样会出现「同一瓶水、同样纯度，却多花钱」的段：
+  // 典型是药片刚好卡在多一片只去掉 1 mL 的位置，出货量显示完全一样。
+  // 这种段直接删掉，别让它占一行。
+  function dropDominatedSteps(steps){
+    return steps.filter(function(a){
+      var A = a.r;
+      if (!A.ok) return true;
+      return !steps.some(function(b){
+        if (b === a) return false;
+        var B = b.r;
+        if (!B.ok) return false;
+        if ((A.volume / 1000).toFixed(3) !== (B.volume / 1000).toFixed(3)) return false;
+        if (A.purityDisp !== B.purityDisp) return false;
+        var at = A.tablets || 0, bt = B.tablets || 0;
+        var le = bt <= at && (B.power || 0) <= (A.power || 0) &&
+                 B.durability <= A.durability + 1e-6;
+        var lt = bt < at || (B.power || 0) < (A.power || 0) ||
+                 B.durability < A.durability - 1e-6;
+        return le && lt;
+      });
+    });
+  }
+
+  function compute(){
+    syncBadges();
+    var banners = $('banners');
+    var status = $('status');
+    banners.innerHTML = '';
+    status.className = 'status';
+    status.textContent = '';
+
+    var base = readBase();
+
+    // 性能和水最多只有一个能留空：水量留空 = 求最大可净化水量；
+    // 性能留空 = 求最低性能要求。两个都留空没有定义，直接拒绝。
+    var perfBlank = isBlank('perf');
+    var volBlank = isBlank('volume');
+    if (perfBlank && volBlank) {
+      status.className = 'status bad';
+      status.textContent = '「性能」和「水量」只能留空一个';
+      banners.innerHTML = '<div class="banner bad">「净水器性能」和「铁锈水总量」最多只能留空一个：' +
+        '留空水量 → 求某种情况下的最大可净化水量；留空性能 → 求某种情况下的最低性能要求。' +
+        '两个都留空时无法确定要解哪一个。</div>';
+      $('summary').innerHTML = '';
+      $('thead').innerHTML = '';
+      $('rows').innerHTML = '<tr><td class="empty">请填写其中一个</td></tr>';
+      state.combos = []; state.axes = []; state.sweep = false;
+      state.stair = null; state.base = null; state.okCombos = 0; state.perfSolved = false;
+      return;
+    }
+    var perfSolved = perfBlank;
+
+    var axes = AXES.filter(function(a){
+      if (a.id === 'perf') return false;        // 性能要么是定值，要么单独求解，不进笛卡尔积
+      if (a.id === 'volume') return volBlank;   // 水量留空时才进（走阶梯）
+      return isBlank(a.id);
+    });
+    var sweep = axes.length > 0 || perfSolved;
+
+    if (!sweep && !(base.volume > 0)) {
+      status.className = 'status bad';
+      status.textContent = '请输入大于 0 的水量，或留空以枚举';
+      $('summary').innerHTML = '';
+      $('thead').innerHTML = '';
+      $('rows').innerHTML = '<tr><td class="empty">等待输入</td></tr>';
+      state.combos = []; state.axes = []; state.sweep = false;
+      state.stair = null; state.base = null; state.okCombos = 0; state.perfSolved = false;
+      return;
+    }
+
+    var t0 = (window.performance || Date).now();
+    var combos = [];
+    var built = null;
+
+    if (!sweep) {
+      combos.push({ vals: [], rows: runAll(base, true) });
+    } else if (perfSolved) {
+      // 性能留空：每组工况二分出「刚好达标」的最小性能，只留那一行
+      built = buildCombos(base, axes);
+      var uniqP = built.coarsened.filter(function(v, i, a){ return a.indexOf(v) === i; });
+      if (uniqP.length) {
+        banners.innerHTML += '<div class="banner info">组合数过多，已对 <b>' + uniqP.join('、') +
+          '</b> 降低采样密度；当前 ' + built.total + ' 个组合。</div>';
+      }
+      for (var pi = 0; pi < built.values.length; pi++) {
+        var pvals = built.values[pi];
+        var pctx = ctxFromVals(base, axes, pvals);
+        if (!(pctx.volume > 0)) continue;
+        var solved = minPerfFor(pctx);
+        if (solved) combos.push({ vals: pvals.slice(), rows: [solved] });
+      }
+      combos = dropDominated(combos);
+    } else {
+      built = buildCombos(base, axes);
+      if (built.coarsened.length) {
+        var uniq = built.coarsened.filter(function(v, i, a){ return a.indexOf(v) === i; });
+        banners.innerHTML += '<div class="banner info">组合数过多，已对 <b>' + uniq.join('、') +
+          '</b> 降低采样密度；当前 ' + built.total + ' 个组合。</div>';
+      }
+      for (var ci = 0; ci < built.values.length; ci++) {
+        var vals = built.values[ci];
+        var ctx = Object.assign({}, base);
+        var bad = false;
+        for (var vi = 0; vi < axes.length; vi++) {
+          axes[vi].apply(ctx, vals[vi]);
+          if (axes[vi].id === 'volume' && !(ctx.volume > 0)) bad = true;
+        }
+        if (bad) continue;
+        combos.push({ vals: vals.slice(), rows: runAll(ctx) });
+      }
+    }
+
+    var ms = ((window.performance || Date).now() - t0).toFixed(0);
+    state.combos = combos;
+    state.axes = axes;
+    state.sweep = sweep;
+    state.base = base;
+    state.perfSolved = perfSolved;
+
+    var okRows = 0, okCombos = 0, totalRows = 0;
+    combos.forEach(function(c){
+      totalRows += c.rows.length;
+      var b = null;
+      c.rows.forEach(function(r){
+        if (r.ok) okRows++;
+        if (better(r, b)) b = r;
+      });
+      if (b && b.ok) okCombos++;
+    });
+    state.okCombos = okCombos;
+
+    var hasVol = axes.some(function(a){ return a.id === 'volume'; });
+    var stair = (sweep && hasVol && $('staircase').checked)
+      ? buildStaircase(combos, axes, base) : null;
+    state.stair = stair;
+
+    status.textContent = sweep
+      ? (perfSolved
+          ? combos.length + ' 组工况 → 各自最低性能 · ' + ms + ' ms'
+          : (stair
+              ? Math.round(combos.length / (built ? built.volLen : 1)) + ' 组工况 × ' +
+                (built ? built.volLen : 0) + ' 档水量 → ' + stair.length + ' 段阶梯 · ' + ms + ' ms'
+              : combos.length + ' 组 × ' + (combos.length ? Math.round(totalRows / combos.length) : 0) +
+                ' 种工序 = ' + totalRows + ' 行 · ' + ms + ' ms'))
+      : totalRows + ' 个方案 · ' + ms + ' ms';
+
+    if (base.target > base.ceiling + 1e-9) {
+      banners.innerHTML = '<div class="banner warn">目标 ' + base.target.toFixed(2) +
+        '% 高于「纯度上限档」' + base.ceiling.toFixed(2) +
+        '%（由质量档决定），净水器无法突破。要出纯水，把纯度上限档调到 99.90% 或更高。</div>' + banners.innerHTML;
+    }
+
+    renderSummary(base, combos, axes, sweep,
+      sweep ? okCombos : okRows,
+      sweep ? combos.length : totalRows);
+    renderTable();
+    syncToolbar(sweep);
+  }
+
+  function fmtAxis(axis, v){
+    return axis.dec === 0 ? String(Math.round(v)) : v.toFixed(axis.dec);
+  }
+
+  // 合并后该轴显示什么：整段可用写「任意」，只到上界写「≥n」，
+  // 只到下界写「≤n」，中间一段写「n–m」，不连续就写「多档」
+  function rangeLabel(vs, gmin, gmax, step, axis){
+    var lo = vs[0], hi = vs[vs.length - 1], eps = step * 0.5;
+    if (step > 0) {
+      for (var i = 1; i < vs.length; i++) {
+        if (vs[i] - vs[i - 1] > step * 1.5) return '多档';
+      }
+    }
+    if (lo - gmin <= eps && gmax - hi <= eps) return '任意';
+    if (gmax - hi <= eps) return '≥' + fmtAxis(axis, lo);
+    if (lo - gmin <= eps) return '≤' + fmtAxis(axis, hi);
+    return fmtAxis(axis, lo) + '–' + fmtAxis(axis, hi);
+  }
+
+  function renderSummary(base, combos, axes, sweep, okCount, totalRows, label){
+    var html = '';
+
+    if (state.stair) {
+      var steps = state.stair;
+      var okSteps = steps.filter(function(s){ return s.r.ok; });
+      var bestStep = null;
+      okSteps.forEach(function(s){ if (!bestStep || s.volTo > bestStep.volTo) bestStep = s; });
+
+      html += '<div class="chip ' + (okSteps.length ? 'ok' : 'bad') + '">' +
+              '<div class="k">达标阶梯</div><div class="v">' + okSteps.length +
+              '<span class="u">段</span></div></div>';
+
+      if (bestStep) {
+        html += '<div class="chip acc"><div class="k">最大达标水量</div><div class="v">≤' +
+                bestStep.volTo.toFixed(3) + '<span class="u">L</span></div></div>';
+        html += '<div class="chip"><div class="k">出货</div><div class="v">' +
+                (bestStep.r.volume / 1000).toFixed(3) + '<span class="u">L</span></div></div>';
+        html += '<div class="chip"><div class="k">纯度</div><div class="v">' +
+                bestStep.r.purityDisp.toFixed(2) + '<span class="u">%</span></div></div>';
+        html += '<div class="chip" style="min-width:0"><div class="k">工序 · 耗材</div>' +
+                '<div class="v" style="font-size:12.5px;font-weight:600;line-height:1.5">' +
+                bestStep.r.seq.map(function(s){ return LABEL[s]; }).join(' → ') + '<br>' +
+                bestStep.r.filters + ' 滤 · ' + bestStep.r.tablets + ' 片 · ' +
+                bestStep.r.power + ' 电</div></div>';
+        html += '<div class="chip"><div class="k">这一档成本</div><div class="v">' +
+                money(costOf(bestStep.r)) + '<span class="u">信用点</span></div></div>';
+        html += '<div class="chip acc"><div class="k">这一档利润</div><div class="v">' +
+                money(profitOf(bestStep.r)) + '<span class="u">信用点</span></div>' +
+                '<div class="k" style="margin-top:2px">每晚 ' + money(perNightProfit(bestStep.r)) +
+                ' · 收入 ' + money(revenueOf(bestStep.r)) + '</div></div>';
+        // 一批赚得多不等于划得来：净水器一晚只结算一次额度，时间要摊到晚上比
+        var fastest = null, fastPer = -Infinity;
+        okSteps.forEach(function(s){
+          var per = perNightProfit(s.r);
+          if (per > fastPer) { fastPer = per; fastest = s; }
+        });
+        if (fastest && fastest !== bestStep) {
+          html += '<div class="chip"><div class="k">最高每晚利润</div><div class="v">' +
+                  money(fastPer) + '<span class="u">/晚</span></div>' +
+                  '<div class="k" style="margin-top:2px">≤' + fastest.volTo.toFixed(3) + ' L 入 · 出货 ' +
+                  (fastest.r.volume / 1000).toFixed(3) + ' L · ' +
+                  fastest.r.seq.filter(function(s){ return s === 'P'; }).length + ' 晚 · 一批 ' +
+                  money(profitOf(fastest.r)) + '</div></div>';
+        }
+      } else {
+        html += '<div class="chip bad"><div class="k">达标</div>' +
+                '<div class="v" style="font-size:15px">无</div></div>';
+        tipBanner(base);
+      }
+
+      $('summary').innerHTML = html;
+      return;
+    }
+
+    var best = null, bestVals = null, topP = null, topVals = null;
+
+    combos.forEach(function(c){
+      c.rows.forEach(function(r){
+        if (r.ok && (!best || r.volume > best.volume)) { best = r; bestVals = c.vals; }
+        if (!topP || r.purityDisp > topP.purityDisp) { topP = r; topVals = c.vals; }
+      });
+    });
+
+    html += '<div class="chip ' + (okCount ? 'ok' : 'bad') + '">' +
+            '<div class="k">' + (label || '达标') + '</div><div class="v">' + okCount +
+            '<span class="u">/ ' + totalRows + '</span></div></div>';
+
+    function where(vals){
+      if (!sweep || !vals || !axes.length) return '';
+      var txt = axes.map(function(a, i){ return a.label + ' ' + fmtAxis(a, vals[i]) + a.unit; }).join(' · ');
+      return '<div class="chip" style="min-width:0"><div class="k">出现于</div>' +
+             '<div class="v" style="font-size:12.5px;font-weight:600;line-height:1.5">' + txt + '</div></div>';
+    }
+
+    if (best) {
+      html += '<div class="chip acc"><div class="k">最大达标产量</div><div class="v">' +
+              (best.volume / 1000).toFixed(3) + '<span class="u">L</span></div></div>';
+      html += where(bestVals);
+      html += '<div class="chip"><div class="k">对应纯度</div><div class="v">' +
+              best.purityDisp.toFixed(2) + '<span class="u">%</span></div></div>';
+      html += '<div class="chip"><div class="k">耗材</div>' +
+              '<div class="v" style="font-size:14px;line-height:1.5">' + best.filters + ' 滤 · ' +
+              best.tablets + ' 片 · ' + best.power + ' 电</div></div>';
+      if (best.perfMin != null) {
+        html += '<div class="chip acc"><div class="k">最低性能</div><div class="v">≥' +
+                Math.round(best.perfMin) + '<span class="u">点</span></div>' +
+                '<div class="k" style="margin-top:2px">这批水至少要这么多性能才能压到目标纯度</div></div>';
+      }
+      html += '<div class="chip"><div class="k">成本</div><div class="v">' +
+              money(costOf(best)) + '<span class="u">信用点</span></div>' +
+              '<div class="k" style="margin-top:2px">' + money(costOf(best) / (best.volume / 1000)) +
+              ' 信用点/L</div></div>';
+      html += '<div class="chip acc"><div class="k">利润</div><div class="v">' +
+              money(profitOf(best)) + '<span class="u">信用点</span></div>' +
+              '<div class="k" style="margin-top:2px">收入 ' + money(revenueOf(best)) + ' · 每晚 ' +
+              money(perNightProfit(best)) + '</div></div>';
+    } else {
+      html += '<div class="chip bad"><div class="k">最高纯度</div><div class="v">' +
+              (topP ? topP.purityDisp.toFixed(2) : '—') + '<span class="u">%</span></div></div>';
+      html += where(topVals);
+      if (!okCount) tipBanner(base);
+    }
+
+    $('summary').innerHTML = html;
+  }
+
+  // 哪些维度正在被求解/枚举，就不该再建议「把它调高」
+  function skipFlags(){
+    return {
+      perf:    !!state.perfSolved,
+      volume:  state.axes.some(function(a){ return a.id === 'volume'; }),
+      tablets: state.axes.some(function(a){ return a.id === 'tablets'; }),
+      days:    state.axes.some(function(a){ return a.id === 'days'; })
+    };
+  }
+
+  function tipBanner(base){
+    var tip = suggest(base, skipFlags());
+    if (tip) $('banners').innerHTML +=
+      '<div class="banner bad">当前参数下没有任何方案达标。' + tip + '</div>';
+  }
+
+  function suggest(ctx, skip){
+    if (ctx.target > ctx.ceiling + 1e-9) return '';
+    skip = skip || {};
+    var tips = [];
+    var c, d, i;
+    var pre = wantUV() ? ['UV','F','T'] : ['F','T'];
+    var one = pre.concat(['P']);
+
+    if (!skip.perf) {
+      for (var P = Math.ceil(ctx.performance) + 1; P <= 1500; P++) {
+        c = Object.assign({}, ctx, { performance: P });
+        if (E.runSequence(one, c).purityDisp >= ctx.target - 1e-9) {
+          tips.push('性能提到 <b>' + P + '</b> 点'); break;
+        }
+      }
+    }
+    if (!skip.tablets) {
+      for (var n = ctx.tablets + 1; n <= 40; n++) {
+        c = Object.assign({}, ctx, { tablets: n });
+        if (E.runSequence(one, c).purityDisp >= ctx.target - 1e-9) {
+          tips.push('药片加到 <b>' + n + '</b> 片'); break;
+        }
+      }
+    }
+    if (!skip.days) {
+      for (d = ctx.days + 1; d <= 2; d++) {
+        var s = pre.slice();
+        for (i = 0; i < d; i++) s.push('P');
+        c = Object.assign({}, ctx, { days: d });
+        if (E.runSequence(s, c).purityDisp >= ctx.target - 1e-9) {
+          tips.push('天数加到 <b>' + d + '</b> 晚'); break;
+        }
+      }
+    }
+    // 水量太多也会卡住：二分出这台机器在这套耗材下真正吃得下的量
+    if (!skip.volume && ctx.volume > 0) {
+      var b0 = bestOf(ctx);
+      if (!b0 || !b0.ok) {
+        var lo = 0, hi = ctx.volume;
+        for (var g = 0; g < 26; g++) {
+          var mid = (lo + hi) / 2;
+          var bm = bestOf(Object.assign({}, ctx, { volume: mid }));
+          if (bm && bm.ok) lo = mid; else hi = mid;
+        }
+        if (lo >= 250) tips.push('水量降到 <b>' + (lo / 1000).toFixed(2) + ' L</b>');
+      }
+    }
+    if (!tips.length) return '能调的维度都试到上限了，只能降低目标纯度，或减少水量。';
+    return '可尝试：' + tips.join('，或') + '。';
+  }
+
+  function syncToolbar(sweep){
+    var hasVol = state.axes.some(function(a){ return a.id === 'volume'; });
+    var stairOn = sweep && hasVol && $('staircase').checked;
+    $('opt-stair').style.display = (sweep && hasVol) ? '' : 'none';
+    $('opt-best').style.display = (sweep && !stairOn) ? '' : 'none';
+    $('opt-sane').style.display = sweep ? 'none' : '';
+    $('opt-dedupe').style.display = '';
+  }
+
+  function renderTable(){
+    var combos = state.combos;
+    var axes = state.axes;
+    var sweep = state.sweep;
+    if (!combos.length) {
+      $('thead').innerHTML = '';
+      $('rows').innerHTML = '<tr><td class="empty">没有结果</td></tr>';
+      return;
+    }
+
+    var bestOnly = sweep ? $('bestOnly').checked : false;
+    var perfSolved = !!state.perfSolved;
+    var rows = [];
+
+    var volIdx = -1;
+    for (var vi = 0; vi < axes.length; vi++) if (axes[vi].id === 'volume') volIdx = vi;
+    var stair = state.stair;
+
+    if (stair) {
+      stair.forEach(function(s){
+        if ($('onlyOk').checked && !s.r.ok) return;
+        rows.push(s);
+      });
+    } else combos.forEach(function(c){
+      var list = c.rows.slice();
+      if ($('onlyOk').checked) list = list.filter(function(r){ return r.ok; });
+      if (!sweep && $('sane').checked) {
+        list = list.filter(function(r){
+          var i = r.seq.indexOf('P');
+          if (i < 0) return true;
+          for (var j = i; j < r.seq.length; j++) if (r.seq[j] !== 'P') return false;
+          return true;
+        });
+      }
+      if (!sweep && $('dedupe').checked) {
+        var seen = {};
+        list = list.filter(function(r){
+          var k = r.volume.toFixed(2) + '|' + r.purityDisp.toFixed(2) + '|' +
+                  Math.round(r.durability) + '|' + Math.round(r.power);
+          if (seen[k]) return false;
+          seen[k] = 1; return true;
+        });
+      }
+      if (bestOnly) {
+        var b = null;
+        list.forEach(function(r){ if (better(r, b)) b = r; });
+        list = b ? [b] : [];
+      }
+      // 同一组内先按偏好排序，保证「紫外在前」这类同结果的顺序排在前面
+      list.sort(function(a, b){
+        if (better(a, b)) return -1;
+        if (better(b, a)) return 1;
+        return 0;
+      });
+      list.forEach(function(r){ rows.push({ vals: c.vals, r: r }); });
+    });
+
+    // 合并重复行：结果完全一致、只差扫描维度取值的行并成一条，
+    // 该维度显示真正可行的取值区间（≥n / n–m / 任意），而不是笼统写「任意」
+    if ($('dedupe').checked && rows.length > 1) {
+      var rowSig = function(it){
+        var r = it.r;
+        // 末尾的空转净化夜不算区别：多加几晚但没东西可去时，结果完全一样
+        var core = r.seq.slice();
+        while (core.length && core[core.length - 1] === 'P') core.pop();
+        return core.join('') + '|' + r.volume.toFixed(3) + '|' + r.purityDisp.toFixed(2) + '|' +
+               Math.round(r.durability) + '|' + r.tablets + '|' + r.power + '|' + (r.ok ? 1 : 0) +
+               '|' + (r.perfMin != null ? r.perfMin : '') +
+               '|' + (volIdx >= 0 ? (it.range ? it.volTo.toFixed(3) : it.vals[volIdx]) : '');
+      };
+      var axisMin = [], axisMax = [], axisStep = [];
+      // 区间的分母取整个扫描域，而不是过滤后的行，否则「只看达标」会把下界抹掉
+      var allVals = (state.combos && state.combos.length) ? state.combos : rows;
+      for (var a0 = 0; a0 < axes.length; a0++) {
+        var mn = Infinity, mx = -Infinity, uniq = {};
+        allVals.forEach(function(it){
+          var v = it.vals ? it.vals[a0] : it[a0];
+          if (v < mn) mn = v;
+          if (v > mx) mx = v;
+          uniq[v] = 1;
+        });
+        axisMin[a0] = mn; axisMax[a0] = mx;
+        var uv = Object.keys(uniq).map(Number).sort(function(x, y){ return x - y; });
+        var st = Infinity;
+        for (var i2 = 1; i2 < uv.length; i2++) {
+          var dv = uv[i2] - uv[i2 - 1];
+          if (dv > 1e-9 && dv < st) st = dv;
+        }
+        axisStep[a0] = isFinite(st) ? st : 0;
+      }
+      var buckets = {}, order = [];
+      rows.forEach(function(it){
+        var k = rowSig(it), g = buckets[k];
+        if (!g) { g = buckets[k] = { item: it, seen: [] }; order.push(g); }
+        for (var ai = 0; ai < axes.length; ai++) {
+          if (ai === volIdx) continue;
+          if (!g.seen[ai]) g.seen[ai] = {};
+          g.seen[ai][it.vals[ai]] = 1;
+        }
+      });
+      rows = order.map(function(g){
+        var txt = [];
+        for (var ai = 0; ai < axes.length; ai++) {
+          if (ai === volIdx || !g.seen[ai]) continue;
+          var vs = Object.keys(g.seen[ai]).map(Number).sort(function(x, y){ return x - y; });
+          if (vs.length > 1) txt[ai] = rangeLabel(vs, axisMin[ai], axisMax[ai], axisStep[ai], axes[ai]);
+        }
+        g.item.rangeText = txt;
+        return g.item;
+      });
+    }
+
+    // 点击表头排序
+    if (state.sortKey) {
+      var dir = state.sortDir;
+      rows.sort(function(a, b){
+        var va = sortVal(a, state.sortKey, axes, volIdx);
+        var vb = sortVal(b, state.sortKey, axes, volIdx);
+        if (typeof va === 'string' || typeof vb === 'string') {
+          va = String(va); vb = String(vb);
+          return va < vb ? -dir : va > vb ? dir : 0;
+        }
+        return (va - vb) * dir;
+      });
+    }
+
+    function thHtml(key, label, cls){
+      var on = state.sortKey === key;
+      var arrow = on ? (state.sortDir > 0 ? ' ▲' : ' ▼') : '';
+      return '<th class="srt ' + (cls || '') + (on ? ' on' : '') + '" data-key="' + key + '">' +
+             label + arrow + '</th>';
+    }
+
+    var head = '<tr>';
+    if (perfSolved) head += thHtml('perfmin', '性能(最低)', 'ax');
+    if (sweep) axes.forEach(function(a){
+      head += thHtml('ax:' + a.id, a.label + (a.unit ? '(' + a.unit + ')' : ''), 'ax');
+    });
+    head += thHtml('seq', '工序', '') +
+            thHtml('volume', '终体积', 'num') +
+            thHtml('purity', '终纯度', 'num') +
+            thHtml('ok', '达标', '') +
+            thHtml('nights', '晚', 'num') +
+            thHtml('durability', '滤材耐久', 'num') +
+            thHtml('tablets', '药片', 'num') +
+            thHtml('power', '电', 'num') +
+            thHtml('cost', '成本', 'num') +
+            thHtml('revenue', '收入', 'num') +
+            thHtml('profit', '利润', 'num') +
+            thHtml('perProfit', '每晚利润', 'num') + '</tr>';
+    $('thead').innerHTML = head;
+
+    var span = 12 + (sweep ? axes.length : 0) + (perfSolved ? 1 : 0);
+    var shown = rows.slice(0, ROW_LIMIT);
+    var html = [];
+    var prevVals = null;
+
+    for (var i = 0; i < shown.length; i++) {
+      var item = shown[i];
+      var r = item.r;
+      var cls = r.ok ? 'hit' : '';
+      if (!sweep && !state.sortKey && i === 0 && r.ok) cls = 'best';
+      if (!stair && sweep && !state.sortKey && prevVals && item.vals !== prevVals) cls += ' break';
+      prevVals = item.vals;
+
+      var tds = '';
+      if (perfSolved) tds += '<td class="axv">≥' + Math.round(r.perfMin || 0) + '</td>';
+      if (sweep) {
+        for (var ai = 0; ai < axes.length; ai++) {
+          if (item.rangeText && item.rangeText[ai]) {
+            tds += '<td class="axv anyv">' + item.rangeText[ai] + '</td>';
+          } else if (item.range && ai === volIdx) {
+            tds += '<td class="axv">≤' + item.volTo.toFixed(3) + '</td>';
+          } else {
+            tds += '<td class="axv">' + fmtAxis(axes[ai], item.vals[ai]) + '</td>';
+          }
+        }
+      }
+      tds +=
+        '<td class="seq">' + r.seq.map(function(s){
+          return s === 'P' ? '<b>' + LABEL[s] + '</b>' : LABEL[s];
+        }).join(' → ') + '</td>' +
+        '<td class="num">' + (r.volume / 1000).toFixed(3) + ' L</td>' +
+        '<td class="num">' + r.purityDisp.toFixed(2) + '%</td>' +
+        '<td>' + (r.ok ? '<span class="tag y">达标</span>' : '<span class="tag n">—</span>') + '</td>' +
+        '<td class="num">' + nightsOf(r) + '</td>' +
+        '<td class="num">' + (r.durability > 0 ? r.durability.toFixed(0) + ' (' + r.filters + '个)' : '—') + '</td>' +
+        '<td class="num">' + (r.tablets || '—') + '</td>' +
+        '<td class="num">' + (r.power || '—') + '</td>' +
+        '<td class="num cost" title="' + costTip(r) + '">' + money(costOf(r)) + '</td>' +
+        '<td class="num">' + (labelMult(r) ? money(revenueOf(r)) : '<span class="tag n">—</span>') + '</td>' +
+        '<td class="num prof" title="' + moneyTip(r) + '">' +
+          (labelMult(r) ? '<b>' + money(profitOf(r)) + '</b>' : '<span class="tag n">—</span>') + '</td>' +
+        '<td class="num pern" title="' + moneyTip(r) + '">' +
+          (labelMult(r) ? money(perNightProfit(r)) + '<span class="u2"> (' +
+            (perNightVol(r) / 1000).toFixed(2) + ' L)</span>' : '<span class="tag n">—</span>') + '</td>';
+
+      html.push('<tr class="' + cls + '">' + tds + '</tr>');
+    }
+
+    if (!shown.length) {
+      html.push('<tr><td colspan="' + span + '" class="empty">没有符合条件的方案</td></tr>');
+    } else if (rows.length > shown.length) {
+      html.push('<tr><td colspan="' + span + '" class="empty">另有 ' + (rows.length - shown.length) + ' 行未显示</td></tr>');
+    }
+
+    $('rows').innerHTML = html.join('');
+  }
+
+  $('thead').addEventListener('click', function(e){
+    var th = e.target && e.target.closest ? e.target.closest('th[data-key]') : null;
+    if (!th) return;
+    var key = th.getAttribute('data-key');
+    if (state.sortKey === key) state.sortDir = -state.sortDir;
+    else { state.sortKey = key; state.sortDir = defaultDir(key); }
+    renderTable();
+  });
+
+  $('calc').addEventListener('click', compute);
+  ['onlyOk', 'bestOnly', 'sane', 'dedupe', 'staircase'].forEach(function(id){
+    $(id).addEventListener('change', function(){
+      if (id === 'staircase') compute();
+      else { renderTable(); syncToolbar(state.sweep); }
+    });
+  });
+  ['target', 'perf', 'volume', 'purity', 'tablets', 'days', 'uv', 'ceiling', 'ratio', 'capacity', 'filters']
+    .forEach(function(id){
+      var el = $(id);
+      el.addEventListener('change', compute);
+      el.addEventListener('input', function(){
+        clearTimeout(el._t);
+        el._t = setTimeout(compute, 240);
+      });
+    });
+
+  // 单价变了不用重算净化，只要重画表格（成本列和汇总）
+  ['pricePower', 'priceTablet', 'priceFilter', 'priceSalvage', 'priceWater', 'priceMarkup'].forEach(function(id){
+    var el = $(id);
+    var redraw = function(){
+      if (!state.combos.length) return;
+      renderTable();
+      if (state.base) renderSummary(state.base, state.combos, state.axes, state.sweep,
+        state.sweep ? state.okCombos : state.combos.reduce(function(n, c){
+          return n + c.rows.filter(function(r){ return r.ok; }).length;
+        }, 0),
+        state.sweep ? state.combos.length : state.combos.reduce(function(n, c){ return n + c.rows.length; }, 0));
+    };
+    el.addEventListener('change', redraw);
+    el.addEventListener('input', function(){
+      clearTimeout(el._t);
+      el._t = setTimeout(redraw, 160);
+    });
+  });
+
+  compute();
+})();
+</script>
+</body>
+</html>
