@@ -343,19 +343,29 @@ tbody tr.break td{border-top:1px solid rgba(122,162,247,.3)}
     </label>
 
     <label class="field">
+      <span class="lab">芦苇净水等级</span>
+      <select id="rd-level">
+        <option value="4" selected>净化水质 IV（每晚 28.28%）</option>
+        <option value="3">净化水质 III（每晚 22.80%）</option>
+        <option value="2">净化水质 II（每晚 16.82%）</option>
+        <option value="1">净化水质 I（每晚 10.00%）</option>
+      </select>
+      <span class="hint">每晚上限 <code>10% × 等级^0.75</code>；等级越高，残留地板也越低</span>
+    </label>
+
+    <label class="field">
       <span class="lab">水量<em>L</em></span>
       <input id="rd-volume" type="number" step="1" min="1" max="50" value="50">
       <span class="hint">纯度几乎不随水量变，耗材按比例涨</span>
     </label>
 
     <label class="field">
-      <span class="lab">判定线<em>%</em></span>
+      <span class="lab">目标纯度</span>
       <select id="rd-bar">
-        <option value="99.01">优质水 99.01（游戏口径）</option>
-        <option value="99.00">优质水 99.00</option>
-        <option value="99.90">纯水 99.90</option>
+        <option value="99.01" selected>优质水 99.01</option>
+        <option value="99.91">纯水 99.91</option>
       </select>
-      <span class="hint">纯水这条路到不了，会给出原因</span>
+      <span class="hint">纯水哪一级芦苇都到不了，会说明卡在哪</span>
     </label>
 
     <label class="field">
@@ -435,16 +445,20 @@ tbody tr.break td{border-top:1px solid rgba(122,162,247,.3)}
       药片放在最后投，是因为它吃固定 76.5 mL，芦苇吃百分比；投得越晚，芦苇那几刀看到的池子越大。
       但拖过头会被 <code>0.7% × (V + 15n)</code> 的化学地板截断，所以有个最晚点，程序自己挑。<br><br>
 
-      <b>芦苇</b>：每晚吸走各类杂质当前量的 28.2843%（净化水质 IV，<code>10% × 4^0.75</code>），
-      残留地板按净化开始时纯水体积算：重金属 0.06%、化学 0.04%、有机 0.02%、微生物 0.02%、物理 0.01%。
+      <b>芦苇</b>：每株每晚上限 <code>10% × 等级^0.75</code>，咬掉各类杂质当前量的这个比例
+      —— IV 级 28.28%、III 级 22.80%、II 级 16.82%、I 级 10.00%。<br>
+      咬不干净，有地板，按净化开始时纯水体积算。基准指数（I 级）是重金属 25、化学 16、
+      有机 10、微生物 9、物理 7，等级 r 的指数 = <code>floor(基准 ÷ r)</code>，单位 0.01%：
+      IV 级 6/4/2/2/1，III 级 8/5/3/3/2，II 级 12/8/5/4/3，I 级 25/16/10/9/7。<br>
       <b>矿物质不动</b>，只能靠滤水器。每株每晚耗水 20 mL。<br><br>
 
       <b>体积</b>：芦苇吸收不计体积变化，只算每晚 20 mL 耗水；滤水器和药片带走的污染物会让总体积下降，
       所以「出货」比进水量少。差额记在「体积损耗」里，其中大头是滤水器截留下来的有机物、物理污染物和矿物质，
       不是白扔的水。<br><br>
 
-      <b>地板决定上限</b>：六类杂质的地板加起来约 0.15%，芦苇路线最高只能到 <b>99.85% 左右</b>，
-      所以纯水（99.90%）这条路走不通，必须上净水器。<br><br>
+      <b>地板决定上限</b>：五类地板合计 IV 级 0.15%、III 级 0.21%、II 级 0.32%、I 级 0.67%，
+      加上矿物质的残留，理论上限分别约 99.85% / 99.79% / 99.68% / 99.33%。
+      纯水 99.91% 哪一级都到不了，必须上净水器。<br><br>
 
       <b>成本</b>：药片 × 单价 + 消耗耐久 ×（滤水器单价 − 残值）÷ 400。紫外免费，不计电。
       房租和电力服务费是每晚照付的固定开销，不进这里。
@@ -1918,13 +1932,21 @@ tbody tr.break td{border-top:1px solid rgba(122,162,247,.3)}
   var E = window.WaterEngine;
   var $ = function(id){ return document.getElementById(id); };
 
-  var REED_IV    = { hev:6, org:2, mic:2, che:4, phy:1 };  // 残留指数，单位 0.01%
-  var REED_KEYS  = ['hev', 'org', 'mic', 'che', 'phy'];     // 矿物质芦苇不动
-  var REED_RATIO = 0.10 * Math.pow(4, 0.75);                // 净化水质 IV → 28.2843%
-  var REED_WATER = 20;                                      // 每株每晚耗水 mL
+  // 残留指数基准（净化水质 I），单位 0.01%；等级 r 的指数 = floor(基准 ÷ r)
+  var REED_BASE_IDX = { hev:25, org:10, mic:9, che:16, phy:7 };
+  var REED_KEYS     = ['hev', 'org', 'mic', 'che', 'phy'];  // 矿物质芦苇不动
+  var REED_WATER    = 20;                                   // 每株每晚耗水 mL
   var FILTER_DUR = 400;
   var NIGHTS = [3, 4, 5];
-  var TAB_CAP = 40;
+  var TAB_CAP = 24;
+
+  function levelRatio(level){ return Math.min(0.95, 0.10 * Math.pow(level, 0.75)); }
+  function levelIdx(level, k){ return Math.floor(REED_BASE_IDX[k] / level); }
+  function levelFloorPct(level){
+    var s = 0;
+    for (var i = 0; i < REED_KEYS.length; i++) s += levelIdx(level, REED_KEYS[i]);
+    return s / 100;   // 五类地板合计，占纯水的百分比
+  }
 
   /* ---------- 引擎 ---------- */
 
@@ -1934,16 +1956,17 @@ tbody tr.break td{border-top:1px solid rgba(122,162,247,.3)}
     return Math.round(s) / 1000;
   }
 
-  function reedNight(s){
+  function reedNight(s, level){
     s.V -= REED_WATER;                       // 先结算耗水
     if (!(s.V > 0)) { s.V = 0; return; }
+    var ratio = levelRatio(level);
     var pure = s.V - E.totalImp(s.c);
     if (pure < 0) pure = 0;
     for (var i = 0; i < REED_KEYS.length; i++){
       var k = REED_KEYS[i], v = s.c[k];
       if (!(v > 0)) continue;
-      var floor = Math.floor(pure * 1000 * REED_IV[k] / 10000) / 1000;
-      var goal = roundHalfEven(Math.max(1, v * REED_RATIO));
+      var floor = Math.floor(pure * 1000 * levelIdx(level, k) / 10000) / 1000;
+      var goal = roundHalfEven(Math.max(1, v * ratio));
       var rem = Math.min(goal, Math.max(0, v - floor));
       if (rem > 0) s.c[k] = Math.round((v - rem) * 1000) / 1000;
     }
@@ -1954,7 +1977,7 @@ tbody tr.break td{border-top:1px solid rgba(122,162,247,.3)}
     if (cfg.uv) E.doUV(s);
     for (var i = 1; i <= nights; i++){
       if (tablets > 0 && at === i - 1) E.doTablets(s, tablets, 1e9);
-      reedNight(s);
+      reedNight(s, cfg.level);
     }
     var dur = E.doFilter(s, 1e9);
     return { p: E.purityOf(s), V: s.V, dur: dur };
@@ -1969,6 +1992,15 @@ tbody tr.break td{border-top:1px solid rgba(122,162,247,.3)}
     return best;
   }
 
+  function minTabletsFrom(cfg, nights, startT){
+    // 药片越多纯度越高，先看上限这一档够不够，不够就整档跳过，省掉逐片扫
+    if (!passAt(cfg, nights, TAB_CAP)) return null;
+    for (var t = startT; t <= TAB_CAP; t++){
+      if (passAt(cfg, nights, t)) return t;
+    }
+    return null;
+  }
+
   function minTablets(cfg, nights){
     for (var t = 0; t <= TAB_CAP; t++){
       var r = bestRun(cfg, nights, t);
@@ -1977,49 +2009,59 @@ tbody tr.break td{border-top:1px solid rgba(122,162,247,.3)}
     return null;
   }
 
-  function costOf(cfg, t, dur){ return t * cfg.pT + dur * cfg.perDur; }
-
-  /* ---------- 分档：某片数从哪个纯度开始够用 ---------- */
-
-  function feasible(cfg, nights, t, purity){
-    var c = { vol: cfg.vol, purity: purity, uv: cfg.uv, bar: cfg.bar };
-    return bestRun(c, nights, t).p >= cfg.bar - 1e-9;
+  // 只问「够不够」，命中一个投放时点就收工；分档扫描用它，比 bestRun 快一截
+  function passAt(cfg, nights, t){
+    for (var at = 0; at <= nights; at++){
+      if (runOnce(cfg, nights, t, at).p >= cfg.bar - 1e-9) return true;
+    }
+    return false;
   }
 
-  function thrFor(cfg, nights, t, hiP){
-    if (feasible(cfg, nights, t, 90)) return 90;
-    if (!feasible(cfg, nights, t, hiP)) return null;
-    var lo = 90, hi = hiP;
-    for (var i = 0; i < 40; i++){
-      var mid = (lo + hi) / 2;
-      if (feasible(cfg, nights, t, mid)) hi = mid; else lo = mid;
-    }
-    var v = Math.ceil(hi * 100) / 100, guard = 0;
-    while (!feasible(cfg, nights, t, v) && v < hiP && guard++ < 300)
-      v = Math.round((v + 0.01) * 100) / 100;
-    return v;
+  function costOf(cfg, t, dur){ return t * cfg.pT + dur * cfg.perDur; }
+
+  /* ---------- 分档：逐 0.01 扫一遍，压成单调的片数区间 ---------- */
+
+  var bandCache = {};
+
+  function bandsForCached(cfg, nights){
+    var key = [cfg.vol, cfg.level, cfg.bar, cfg.uv ? 1 : 0, nights,
+               Math.max(91.5, cfg.purity)].join('|');
+    if (key in bandCache) return bandCache[key];
+    if (Object.keys(bandCache).length > 200) bandCache = {};
+    return (bandCache[key] = bandsFor(cfg, nights));
   }
 
   function bandsFor(cfg, nights){
     var hiP = Math.max(91.5, cfg.purity);
-    // 分档从区间下沿 90.00 起算，跟当前输入纯度无关，否则会漏掉更靠前的档
-    var low = { vol: cfg.vol, purity: 90, uv: cfg.uv, bar: cfg.bar };
-    var hit = minTablets(low, nights);
-    if (!hit) return null;
-    var starts = [];
-    for (var t = hit.t; t >= 0; t--){
-      var from = thrFor(cfg, nights, t, hiP);
-      if (from === null) break;
-      starts.push({ t: t, from: from });
+    var n = Math.round((hiP - 90) * 100);
+    var seq = [], t = 0, any = false;
+
+    for (var i = 0; i <= n; i++){
+      var p = Math.round((90 + i / 100) * 100) / 100;
+      var c = { vol: cfg.vol, purity: p, uv: cfg.uv, bar: cfg.bar, level: cfg.level };
+      var hit = minTabletsFrom(c, nights, t > 2 ? t - 2 : 0);
+      if (hit !== null){ t = hit; any = true; seq.push({ p: p, t: t }); }
+      else seq.push({ p: p, t: null });
     }
-    var out = [];
-    for (var i = 0; i < starts.length; i++){
-      var lo = starts[i].from;
-      var top = (i + 1 < starts.length)
-        ? Math.round((starts[i + 1].from - 0.01) * 100) / 100
-        : hiP;
-      if (top < lo) top = lo;
-      out.push({ t: starts[i].t, lo: lo, hi: top });
+    if (!any) return null;
+
+    // 纯度越高需要的药片不该变多；0.01 级的舍入噪声会让它偶尔回跳，这里压平
+    var run = Infinity;
+    for (var j = 0; j < seq.length; j++){
+      if (seq[j].t === null) seq[j].t = (run === Infinity ? null : run);
+      else if (seq[j].t > run) seq[j].t = run;
+      if (seq[j].t !== null) run = Math.min(run, seq[j].t);
+    }
+
+    var out = [], cur = null;
+    for (var k = 0; k < seq.length; k++){
+      if (seq[k].t === null) continue;
+      if (!cur || cur.t !== seq[k].t){
+        cur = { t: seq[k].t, lo: seq[k].p, hi: seq[k].p };
+        out.push(cur);
+      } else {
+        cur.hi = seq[k].p;
+      }
     }
     return out;
   }
@@ -2035,11 +2077,12 @@ tbody tr.break td{border-top:1px solid rgba(122,162,247,.3)}
     var purity = Math.min(96, Math.max(89, numOf('rd-purity', 90)));
     var vol = Math.min(200, Math.max(0.5, numOf('rd-volume', 50)));
     var bar = numOf('rd-bar', 99.01);
+    var level = Math.min(4, Math.max(1, Math.round(numOf('rd-level', 4))));
     var uv = !$('rd-uv') || $('rd-uv').value !== '0';
     var pT = Math.max(0, numOf('rd-priceTablet', 9));
     var pF = Math.max(0, numOf('rd-priceFilter', 36));
     var pS = Math.max(0, numOf('rd-priceSalvage', 1));
-    return { purity: purity, vol: vol, bar: bar, uv: uv,
+    return { purity: purity, vol: vol, bar: bar, level: level, uv: uv,
              pT: pT, perDur: Math.max(0, (pF - pS) / FILTER_DUR) };
   }
 
@@ -2056,17 +2099,22 @@ tbody tr.break td{border-top:1px solid rgba(122,162,247,.3)}
     var cfg = readCfg();
     var V0 = cfg.vol * 1000;
     var imp = V0 * (100 - cfg.purity) / 100;
+    var ratio = levelRatio(cfg.level);
+    var ceil = 100 - levelFloorPct(cfg.level);
 
     $('rd-chips').innerHTML =
       chip('起始纯度', cfg.purity.toFixed(2), '%') +
       chip('杂质总量', Math.round(imp).toString(), 'mL') +
-      chip('判定线', cfg.bar.toFixed(2), '%', 'acc') +
-      chip('芦苇每晚', (REED_RATIO * 100).toFixed(2), '%');
+      chip('芦苇每晚', (ratio * 100).toFixed(2), '%') +
+      chip(('理论上限 · ' + cfg.level + ' 级'), ceil.toFixed(2), '%') +
+      chip('目标纯度', cfg.bar.toFixed(2), '%', 'acc');
 
     var warn = '';
-    if (cfg.bar >= 99.90){
-      warn += '<div class="banner warn">芦苇路线上限约 <b>99.85%</b>。' +
-              '五类杂质的地板加起来 0.15%，矿物质还只能靠滤水器，所以纯水（99.90%）走不通，只能上净水器。</div>';
+    if (cfg.bar > ceil + 1e-9){
+      warn += '<div class="banner warn">芦苇 <b>' + cfg.level + ' 级</b>的上限约 <b>' +
+              ceil.toFixed(2) + '%</b>。五类杂质的地板加起来 ' + levelFloorPct(cfg.level).toFixed(2) +
+              '%，矿物质还只能靠滤水器，所以到不了 ' + cfg.bar.toFixed(2) +
+              '%。要么换更高级的芦苇，要么加一台净水器。</div>';
     }
     if (cfg.purity > 91.5){
       warn += '<div class="banner info">起始纯度 ' + cfg.purity.toFixed(2) +
@@ -2074,9 +2122,10 @@ tbody tr.break td{border-top:1px solid rgba(122,162,247,.3)}
     }
     $('rd-banners').innerHTML = warn;
 
+    var overCeil = cfg.bar > ceil + 1e-9;
     var rows = [], bestPer = Infinity, bestIdx = -1;
     NIGHTS.forEach(function(N){
-      var hit = minTablets(cfg, N);
+      var hit = overCeil ? null : minTablets(cfg, N);
       if (!hit){
         rows.push({ miss: true, N: N });
         return;
@@ -2096,7 +2145,10 @@ tbody tr.break td{border-top:1px solid rgba(122,162,247,.3)}
     rows.forEach(function(r, i){
       if (r.miss){
         html += '<tr><td>' + r.N + ' 晚</td><td colspan="8" class="anyv">' +
-                '这个纯度下芦苇路线达不到 ' + cfg.bar.toFixed(2) + '%</td></tr>';
+                (overCeil
+                  ? '芦苇 ' + cfg.level + ' 级上限 ' + ceil.toFixed(2) + '%，到不了 ' + cfg.bar.toFixed(2) + '%'
+                  : '这个纯度下芦苇路线达不到 ' + cfg.bar.toFixed(2) + '%') +
+                '</td></tr>';
         return;
       }
       html += '<tr' + (i === bestIdx ? ' class="best"' : '') + '>' +
@@ -2116,14 +2168,20 @@ tbody tr.break td{border-top:1px solid rgba(122,162,247,.3)}
 
     var bandHtml = '';
     NIGHTS.forEach(function(N){
-      var bands = bandsFor(cfg, N);
+      var bands = overCeil ? null : bandsForCached(cfg, N);
       if (!bands){
-        bandHtml += '<tr><td>' + N + ' 晚</td><td colspan="5" class="anyv">达不到</td></tr>';
+        bandHtml += '<tr><td>' + N + ' 晚</td><td colspan="5" class="anyv">' +
+                    (overCeil ? '上限不够' : '达不到') + '</td></tr>';
         return;
       }
+      if (bands[0].lo > 90.005){
+        bandHtml += '<tr>' + cells([N + ' 晚',
+                                    '90.00 – ' + (Math.round((bands[0].lo - 0.01) * 100) / 100).toFixed(2) + '%',
+                                    '达不到', '—', '—', '—']) + '</tr>';
+      }
       bands.forEach(function(b){
-        var cA = { vol: cfg.vol, purity: b.lo, uv: cfg.uv, bar: cfg.bar };
-        var cB = { vol: cfg.vol, purity: b.hi, uv: cfg.uv, bar: cfg.bar };
+        var cA = { vol: cfg.vol, purity: b.lo, uv: cfg.uv, bar: cfg.bar, level: cfg.level };
+        var cB = { vol: cfg.vol, purity: b.hi, uv: cfg.uv, bar: cfg.bar, level: cfg.level };
         var rA = bestRun(cA, N, b.t), rB = bestRun(cB, N, b.t);
         var durA = costOf(cfg, b.t, rA.dur), durB = costOf(cfg, b.t, rB.dur);
         var range = b.lo === b.hi ? b.lo.toFixed(2)
@@ -2151,7 +2209,7 @@ tbody tr.break td{border-top:1px solid rgba(122,162,247,.3)}
   var timer = null;
   function schedule(){ clearTimeout(timer); timer = setTimeout(render, 90); }
 
-  ['rd-purity', 'rd-volume', 'rd-bar', 'rd-uv',
+  ['rd-purity', 'rd-level', 'rd-volume', 'rd-bar', 'rd-uv',
    'rd-priceTablet', 'rd-priceFilter', 'rd-priceSalvage'].forEach(function(id){
     var el = $(id);
     if (!el) return;
@@ -2174,7 +2232,8 @@ tbody tr.break td{border-top:1px solid rgba(122,162,247,.3)}
   });
 
   window.ReedEngine = {
-    REED_RATIO: REED_RATIO, REED_IV: REED_IV, REED_WATER: REED_WATER,
+    REED_BASE_IDX: REED_BASE_IDX, REED_WATER: REED_WATER,
+    levelRatio: levelRatio, levelIdx: levelIdx, levelFloorPct: levelFloorPct,
     reedNight: reedNight, runOnce: runOnce, bestRun: bestRun,
     minTablets: minTablets, bandsFor: bandsFor, render: render, readCfg: readCfg
   };
